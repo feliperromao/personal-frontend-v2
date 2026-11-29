@@ -5,6 +5,8 @@ import ProtectedRoute from './auth/ProtectedRoute';
 import PwaLifecycle from './platform/PwaLifecycle';
 
 const Login = lazy(() => import('./pages/Login'));
+const RegisterPersonal = lazy(() => import('./pages/Billing/RegisterPersonal'));
+const PersonalBilling = lazy(() => import('./pages/Billing/PersonalBilling'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Students = lazy(() => import('./pages/Students'));
 const Exercises = lazy(() => import('./pages/Exercises'));
@@ -32,6 +34,8 @@ export default function App() {
       <Suspense fallback={<RouteLoading />}>
         <Routes>
         <Route path="/login" element={<Login />} />
+        <Route path="/cadastro" element={<RegisterPersonal />} />
+        <Route path="/assinatura" element={<ProtectedRoute allowedType="PERSONAL" allowPendingPayment element={<PersonalBilling />} />} />
         <Route path="/admin" element={<Navigate to="/admin/personals" replace />} />
         <Route path="/admin/personals" element={<ProtectedRoute allowedType="ADMIN" element={<AdminPersonals />} />} />
         <Route path="/admin/subscriptions" element={<ProtectedRoute allowedType="ADMIN" element={<AdminSubscriptions />} />} />

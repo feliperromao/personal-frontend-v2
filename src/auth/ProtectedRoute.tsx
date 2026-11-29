@@ -5,6 +5,7 @@ import { UserRole } from '../domain/types';
 interface ProtectedRouteProps {
   element: React.ReactElement;
   allowedType: UserRole | "ALL";
+  allowPendingPayment?: boolean;
 }
 
 export const homeByRole: Record<UserRole, string> = {
@@ -13,7 +14,7 @@ export const homeByRole: Record<UserRole, string> = {
   STUDENT: '/my-workouts',
 };
 
-const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ element, allowedType }) => {
+const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ element, allowedType, allowPendingPayment }) => {
   const location = useLocation();
   const userRaw = localStorage.getItem('user');
   const token = localStorage.getItem('auth-token');
@@ -23,7 +24,10 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ element, allowedType })
   }
 
   try {
-    const user = JSON.parse(userRaw) as { type?: UserRole };
+    const user = JSON.parse(userRaw) as { type?: UserRole; subscription_id?: string; pending_subscription_id?: string };
+    if (!allowPendingPayment && user.type === 'PERSONAL' && user.pending_subscription_id && !user.subscription_id) {
+      return <Navigate to="/assinatura" replace />;
+    }
     if (allowedType === 'ALL' || user.type === allowedType) return element;
     return <Navigate to={user.type && homeByRole[user.type] ? homeByRole[user.type] : '/login'} replace />;
   } catch {

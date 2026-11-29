@@ -19,7 +19,9 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error?.response?.status === 401) {
+    if (error?.response?.status === 402 && window.location.pathname !== '/assinatura') {
+      window.location.replace('/assinatura');
+    } else if (error?.response?.status === 401) {
       localStorage.removeItem('user');
       localStorage.removeItem('auth-token');
       if (window.location.pathname !== '/login') {

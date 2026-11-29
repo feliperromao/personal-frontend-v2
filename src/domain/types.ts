@@ -12,6 +12,8 @@ export interface User {
   height: number;
   monthly_value_brl: number;
   blocked: boolean;
+  subscription_id?: string | null;
+  pending_subscription_id?: string | null;
 }
 
 export type UserRole = 'ADMIN' | 'PERSONAL' | 'STUDENT';
@@ -24,6 +26,7 @@ export interface PersonalAccount {
   blocked: boolean;
   type: 'PERSONAL';
   subscription_id: string | null;
+  pending_subscription_id?: string | null;
 }
 
 export interface PersonalAccountInput {

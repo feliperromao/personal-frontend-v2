@@ -1,6 +1,6 @@
-import { AddToHomeScreenOutlined, LogoutOutlined, MailOutline, PersonOutline, PhoneOutlined } from '@mui/icons-material';
+import { AddToHomeScreenOutlined, CreditCardOutlined, LogoutOutlined, MailOutline, PersonOutline, PhoneOutlined } from '@mui/icons-material';
 import { Alert, Box, Button, Divider, List, ListItem, ListItemIcon, ListItemText, Paper, Stack, Typography } from '@mui/material';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import Template from '../../components/Template';
 import { User } from '../../domain/types';
 import { usePwa } from '../../platform/PwaContext';
@@ -40,6 +40,10 @@ export default function Profile() {
             {user.phone && <><Divider component="li" /><ListItem sx={{ py: 2.5 }}><ListItemIcon><PhoneOutlined /></ListItemIcon><ListItemText primary="Celular" secondary={user.phone} /></ListItem></>}
           </List>
         </Paper>
+
+        {user.type === 'PERSONAL' && (
+          <Box><Button component={Link} to="/assinatura" variant="outlined" startIcon={<CreditCardOutlined />}>Gerenciar plano</Button></Box>
+        )}
 
         <ChangePasswordForm />
 

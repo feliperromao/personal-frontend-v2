@@ -84,7 +84,7 @@ export default function AdminSubscriptions() {
     { field: 'max_students', headerName: 'Alunos', width: 110, type: 'number' },
     { field: 'max_exercises', headerName: 'Exercícios', width: 120, type: 'number' },
     { field: 'max_training', headerName: 'Treinos', width: 110, type: 'number' },
-    { field: 'price_brl', headerName: 'Preço mensal', width: 150, type: 'number', valueFormatter: (value) => currency.format(Number(value || 0)) },
+    { field: 'price_brl', headerName: 'Preço do plano', width: 150, type: 'number', valueFormatter: (value) => currency.format(Number(value || 0)) },
     {
       field: 'actions', type: 'actions', headerName: 'Ações', width: 90, getActions: ({ id }) => {
         const plan = plans.find((item) => item.id === id);
@@ -102,7 +102,7 @@ export default function AdminSubscriptions() {
           <Box>
             <Typography component="h2" variant="h2">Planos de assinatura</Typography>
             <Typography color="text.secondary" sx={{ mt: 1, maxWidth: '68ch' }}>
-              Defina os limites e o preço mensal dos planos associados aos personals.
+              Defina os limites e o valor cobrado para ativar cada plano.
             </Typography>
           </Box>
           <Button variant="contained" startIcon={<Add />} onClick={openCreate}>Criar plano</Button>

@@ -15,6 +15,12 @@ import PersonalForm from './PersonalForm';
 
 const URL = '/personals';
 
+function AccessStatus({ personal }: { personal: PersonalAccount }) {
+  if (personal.blocked) return <Chip size="small" label="Bloqueado" />;
+  if (!personal.subscription_id && personal.pending_subscription_id) return <Chip size="small" color="warning" label="Pagamento pendente" />;
+  return <Chip size="small" color="success" label="Ativo" />;
+}
+
 export default function AdminPersonals() {
   const theme = useTheme();
   const mobile = useMediaQuery(theme.breakpoints.down('md'));
@@ -52,6 +58,9 @@ export default function AdminPersonals() {
   };
 
   const planName = (subscriptionId: string | null) => subscriptions.find((plan) => plan.id === subscriptionId)?.name || 'Sem plano';
+  const planLabel = (personal: PersonalAccount) => personal.pending_subscription_id
+    ? `${planName(personal.pending_subscription_id)} (pagamento pendente)`
+    : planName(personal.subscription_id);
 
   const openEdit = (personal: PersonalAccount) => {
     setEditing(personal);
@@ -81,8 +90,9 @@ export default function AdminPersonals() {
         await api.delete(`${URL}/${deleteId}`);
         handleOpenNotification('Personal excluído com sucesso.', SNACKBAR_TYPES.success);
         await fetchPersonals();
-      } catch {
-        handleOpenNotification('Não foi possível excluir o personal.', SNACKBAR_TYPES.error);
+      } catch (requestError: any) {
+        const details = get_erros_message(requestError?.response?.data?.message || 'Tente novamente.');
+        handleOpenNotification(`Não foi possível excluir o personal. ${details}`, SNACKBAR_TYPES.error);
       }
     }
     setDeleteId(null);
@@ -92,10 +102,10 @@ export default function AdminPersonals() {
     { field: 'name', headerName: 'Nome', flex: 1, minWidth: 200 },
     { field: 'email', headerName: 'E-mail', flex: 1, minWidth: 220 },
     { field: 'phone', headerName: 'Celular', width: 160, valueGetter: (value) => value || '—' },
-    { field: 'subscription_id', headerName: 'Plano', width: 150, valueGetter: (value) => planName(value) },
+    { field: 'subscription_id', headerName: 'Plano', minWidth: 210, flex: 1, valueGetter: (_, row: PersonalAccount) => planLabel(row) },
     {
-      field: 'blocked', headerName: 'Acesso', width: 120, renderCell: ({ value }) => (
-        <Chip size="small" color={value ? 'default' : 'success'} label={value ? 'Bloqueado' : 'Ativo'} />
+      field: 'blocked', headerName: 'Acesso', width: 165, renderCell: ({ row }) => (
+        <AccessStatus personal={row} />
       ),
     },
     {
@@ -138,10 +148,10 @@ export default function AdminPersonals() {
                     <Typography component="h3" variant="h5">{personal.name}</Typography>
                     <Typography color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>{personal.email}</Typography>
                   </Box>
-                  <Chip size="small" color={personal.blocked ? 'default' : 'success'} label={personal.blocked ? 'Bloqueado' : 'Ativo'} />
+                  <AccessStatus personal={personal} />
                 </Stack>
                 <Typography variant="body2" sx={{ mt: 1.5 }}>{personal.phone || 'Celular não informado'}</Typography>
-                <Typography variant="body2" color="text.secondary">Plano: {planName(personal.subscription_id)}</Typography>
+                <Typography variant="body2" color="text.secondary">{planLabel(personal)}</Typography>
                 <Stack direction="row" justifyContent="flex-end" spacing={0.5} sx={{ mt: 1 }}>
                   <IconButton aria-label={`Editar ${personal.name}`} onClick={() => openEdit(personal)}><EditOutlined /></IconButton>
                   <IconButton aria-label={`Excluir ${personal.name}`} color="error" onClick={() => setDeleteId(personal.id)}><DeleteOutline /></IconButton>

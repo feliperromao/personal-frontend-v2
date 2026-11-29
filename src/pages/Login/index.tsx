@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { Alert, Box, Button, CircularProgress, Paper, Stack, TextField, Typography } from '@mui/material';
 import { Controller, useForm } from 'react-hook-form';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import * as yup from 'yup';
 import BrandMark from '../../components/BrandMark';
 import { usePwa } from '../../platform/PwaContext';
@@ -44,10 +44,11 @@ export default function Login() {
       localStorage.setItem('user', JSON.stringify(data.user));
       localStorage.setItem('auth-token', data.access_token);
       localStorage.setItem('install-prompt-pending', '1');
-      const fromState = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname;
-      const requested = searchParams.get('returnTo') || fromState;
+      const from = (location.state as { from?: { pathname: string; search?: string } } | null)?.from;
+      const requested = searchParams.get('returnTo') || (from && `${from.pathname}${from.search || ''}`);
+      const safeReturn = requested && /^\/(?![/\\])/.test(requested) ? requested : undefined;
       const role = data.user.type as UserRole;
-      navigate(requested || homeByRole[role] || '/login', { replace: true });
+      navigate(safeReturn || homeByRole[role] || '/login', { replace: true });
     } catch (requestError: any) {
       if (!requestError?.response) {
         setError('Não foi possível alcançar o servidor. Verifique a conexão e tente novamente.');
@@ -106,6 +107,9 @@ export default function Login() {
                 {loading ? <><CircularProgress size={20} color="inherit" sx={{ mr: 1 }} />Entrando…</> : 'Entrar'}
               </Button>
             </Stack>
+          </Box>
+          <Box sx={{ mt: 3, pt: 1.5, borderTop: 1, borderColor: 'divider' }}>
+            <Button component={Link} to="/cadastro" sx={{ px: 0 }}>Criar conta de personal</Button>
           </Box>
         </Paper>
       </Box>

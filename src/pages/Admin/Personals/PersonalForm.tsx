@@ -5,6 +5,7 @@ import { Controller, useForm } from 'react-hook-form';
 import * as yup from 'yup';
 import Modal from '../../../components/Modal';
 import { PersonalAccount, PersonalAccountInput, SubscriptionPlan } from '../../../domain/types';
+import { planPrice } from '../../Billing/PlanOptions';
 
 interface PersonalFormProps {
   personal?: PersonalAccount;
@@ -51,9 +52,8 @@ export default function PersonalForm({ personal, open, onClose, onSubmit, subscr
 
   useEffect(() => {
     if (!open) return;
-    const selectedSubscription = personal?.subscription_id && subscriptions.some((plan) => plan.id === personal.subscription_id)
-      ? personal.subscription_id
-      : '';
+    const currentSelection = personal?.pending_subscription_id ?? personal?.subscription_id;
+    const selectedSubscription = currentSelection && subscriptions.some((plan) => plan.id === currentSelection) ? currentSelection : '';
     reset(personal ? {
       name: personal.name,
       email: personal.email,
@@ -118,9 +118,11 @@ export default function PersonalForm({ personal, open, onClose, onSubmit, subscr
               disabled={subscriptions.length === 0}
               InputLabelProps={{ shrink: true }}
               error={Boolean(errors.subscription_id)}
-              helperText={errors.subscription_id?.message || 'Os limites do plano serão aplicados a alunos, exercícios e treinos.'}
+              helperText={errors.subscription_id?.message || (selectedPlan && selectedPlan.price_brl > 0
+                ? selectedPlan.id === personal?.subscription_id ? 'Este plano já está ativo.' : 'O personal verá a opção de pagamento ao acessar o aplicativo.'
+                : 'O plano gratuito é ativado imediatamente.')}
             >
-              {subscriptions.map((plan) => <MenuItem key={plan.id} value={plan.id}>{plan.name}</MenuItem>)}
+              {subscriptions.map((plan) => <MenuItem key={plan.id} value={plan.id}>{plan.name} · {planPrice(plan.price_brl)}</MenuItem>)}
             </TextField>
           )} />
         </Grid>
@@ -155,7 +157,7 @@ export default function PersonalForm({ personal, open, onClose, onSubmit, subscr
           <Controller name="blocked" control={control} render={({ field }) => (
             <FormControlLabel
               control={<Switch checked={!field.value} onChange={(event) => field.onChange(!event.target.checked)} />}
-              label="Permitir acesso ao aplicativo"
+              label="Permitir login"
             />
           )} />
         </Grid>
