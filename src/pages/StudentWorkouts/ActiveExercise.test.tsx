@@ -130,7 +130,42 @@ describe('execução do exercício', () => {
       ],
     }));
     expect(await screen.findByText('Série 2 de 3 · 2 exercícios seguidos')).toBeInTheDocument();
-    expect(screen.getByText('75s')).toBeInTheDocument();
+    expect(screen.getByRole('timer', { name: 'Descanso após o último' })).toHaveTextContent('75s');
+  });
+
+  it('conta o tempo fora do app, ajusta o prazo e encerra o descanso ao retornar', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const startedAt = Date.now();
+    sessionStorage.setItem('rest:p1:e1', '60');
+
+    try {
+      render(
+        <MemoryRouter initialEntries={['/my-workouts/t1/exercises/e1']}>
+          <Routes>
+            <Route path="/my-workouts/:trainingId/exercises/:exerciseId" element={<ActiveExercise />} />
+          </Routes>
+        </MemoryRouter>,
+      );
+
+      const timer = await screen.findByRole('timer', { name: 'Descanso' });
+      expect(timer).toHaveTextContent('60s');
+      expect(screen.getAllByRole('timer')).toHaveLength(1);
+      expect(JSON.parse(sessionStorage.getItem('rest:p1:e1')!)).toEqual({ endsAt: startedAt + 60_000 });
+
+      vi.setSystemTime(startedAt + 43_000);
+      fireEvent.focus(window);
+      expect(timer).toHaveTextContent('17s');
+      fireEvent.click(screen.getByRole('button', { name: 'Aumentar descanso em 10 segundos' }));
+      expect(timer).toHaveTextContent('27s');
+
+      vi.setSystemTime(startedAt + 71_000);
+      fireEvent.focus(window);
+      expect(timer).toHaveTextContent('0s');
+      expect(screen.getByRole('status')).toHaveTextContent('Descanso concluído');
+      expect(sessionStorage.getItem('rest:p1:e1')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('carrega a última carga de cada exercício sem reaproveitar o valor editado no anterior', async () => {

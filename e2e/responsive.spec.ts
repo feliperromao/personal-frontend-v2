@@ -24,7 +24,7 @@ test('shell do personal permanece responsivo nos breakpoints de aceitação', as
   }
 });
 
-test('reproduz a hierarquia aprovada no treino ativo', async ({ page }) => {
+test('reproduz a hierarquia aprovada no treino ativo', async ({ page }, testInfo) => {
   const exercises = [
     { id: 'e1', name: 'Supino inclinado', type: 'CHEST', instructions: 'Controle a descida por 3 segundos', rest: 72, series: 4, video: 'https://youtu.be/hlV6f0kHmeo' },
     { id: 'e2', name: 'Crucifixo com halteres', type: 'CHEST', instructions: 'Mantenha os cotovelos estáveis', rest: 60, series: 3 },
@@ -39,6 +39,7 @@ test('reproduz a hierarquia aprovada no treino ativo', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/trainings/t1/run/exercises/e1');
   await expect(page.getByRole('heading', { name: 'Supino inclinado' })).toBeVisible();
+  await expect(page.getByRole('timer', { name: 'Descanso' })).toHaveText('72s');
   await page.addStyleTag({ content: ':root { --app-safe-bottom: 34px !important; }' });
   const primaryAction = page.getByRole('button', { name: 'Concluir série' });
   await expect(primaryAction).toBeVisible();
@@ -55,8 +56,9 @@ test('reproduz a hierarquia aprovada no treino ativo', async ({ page }) => {
   await videoToggle.click();
   await expect(page.getByTitle('Demonstração em vídeo: Supino inclinado')).toBeVisible();
   await page.getByRole('button', { name: /Exercícios ·/ }).click();
-  await expect(page.getByRole('dialog', { name: 'Exercícios do treino' })).toBeVisible();
-  const dialogOverflows = await page.getByRole('dialog', { name: 'Exercícios do treino' }).evaluate((element) => element.scrollWidth > element.clientWidth);
+  const dialog = page.getByRole('dialog', { name: 'Etapas do treino' });
+  await expect(dialog).toBeVisible();
+  const dialogOverflows = await dialog.evaluate((element) => element.scrollWidth > element.clientWidth);
   expect(dialogOverflows).toBe(false);
-  await page.screenshot({ path: '.impeccable/review/hero-repro.png', fullPage: true });
+  await page.screenshot({ path: testInfo.outputPath('hero-repro.png'), fullPage: true });
 });

@@ -8,8 +8,10 @@ import { getWorkoutBlockForExercise } from '../../domain/workoutBlocks';
 import { usePwa } from '../../platform/PwaContext';
 import { tokens } from '../../theme';
 import api from '../@shared/api';
+import RestCountdown from './RestCountdown';
 import VideoCard from './VideoCard';
 import WorkoutExerciseNavigator from './WorkoutExerciseNavigator';
+import useRestTimer from './useRestTimer';
 import { findNextPendingExercise, getExerciseProgress, getWorkoutProgress } from './workoutProgress';
 import { getWorkoutRoutes } from './workoutRoutes';
 
@@ -19,12 +21,6 @@ const statuses: Array<{ value: FinishStatus; label: string }> = [
   { value: 'INTENSA', label: 'Intensa' },
   { value: 'MUITO_INTENSA', label: 'Muito intensa' },
 ];
-
-function formatTime(total: number) {
-  const minutes = Math.floor(total / 60).toString().padStart(2, '0');
-  const seconds = (total % 60).toString().padStart(2, '0');
-  return `${minutes}:${seconds}`;
-}
 
 interface ActiveExerciseProps {
   mode?: UserRole;
@@ -38,7 +34,6 @@ export default function ActiveExercise({ mode = 'STUDENT' }: ActiveExerciseProps
   const [training, setTraining] = useState<Training | null>(null);
   const [completedSeries, setCompletedSeries] = useState(0);
   const [seriesLoads, setSeriesLoads] = useState<Record<string, string>>({});
-  const [restSeconds, setRestSeconds] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [finishOpen, setFinishOpen] = useState(false);
@@ -89,7 +84,6 @@ export default function ActiveExercise({ mode = 'STUDENT' }: ActiveExerciseProps
             const pendingLoad = sessionStorage.getItem(`load:${current.id}:${item.id}`);
             return [item.id, pendingLoad ?? String(history.at(-1)?.load ?? current.last_loads?.[item.id] ?? 0)];
           })));
-          setRestSeconds(Number(sessionStorage.getItem(`rest:${current.id}:${storageId}`) || 0));
         }
       } catch { if (active) setError('Não encontramos uma execução ativa deste treino. Volte e inicie ou retome o treino.'); }
       finally { if (active) setLoading(false); }
@@ -105,19 +99,11 @@ export default function ActiveExercise({ mode = 'STUDENT' }: ActiveExerciseProps
   const activeExercises = activeBlock?.exercises || (exercise ? [exercise] : []);
   const totalSeries = activeBlock?.series || exercise?.series || 0;
   const storageId = activeBlock?.isCombination ? activeBlock.id : exerciseId;
+  const restKey = progress?.training_id === trainingId && exercise ? `rest:${progress.id}:${storageId}` : undefined;
+  const restTimer = useRestTimer(restKey);
   const allSeriesDone = Boolean(exercise && completedSeries >= totalSeries);
   const nextPendingExercise = useMemo(() => findNextPendingExercise(exercises, progress, exerciseId, groups), [exerciseId, exercises, groups, progress]);
   const workoutSummary = useMemo(() => getWorkoutProgress(exercises, progress, groups), [exercises, groups, progress]);
-
-  useEffect(() => {
-    if (restSeconds <= 0) return;
-    const timer = window.setInterval(() => setRestSeconds((value) => Math.max(0, value - 1)), 1000);
-    return () => window.clearInterval(timer);
-  }, [restSeconds]);
-
-  useEffect(() => {
-    if (progress && storageId) sessionStorage.setItem(`rest:${progress.id}:${storageId}`, String(restSeconds));
-  }, [progress, restSeconds, storageId]);
 
   const updateSeriesLoad = (targetExerciseId: string, value: string) => {
     setSeriesLoads(current => ({ ...current, [targetExerciseId]: value }));
@@ -140,6 +126,8 @@ export default function ActiveExercise({ mode = 'STUDENT' }: ActiveExerciseProps
       return;
     }
     const next = Math.min(completedSeries + 1, totalSeries);
+    const restDuration = next < totalSeries ? (activeBlock?.rest ?? exercise.rest) : 0;
+    if (restDuration > 0) restTimer.unlockAudio();
     setSavingSeries(true);
     setError('');
     try {
@@ -159,7 +147,7 @@ export default function ActiveExercise({ mode = 'STUDENT' }: ActiveExerciseProps
       const { data } = await request;
       setProgress(data);
       setCompletedSeries(next);
-      setRestSeconds(next < totalSeries ? (activeBlock?.rest ?? exercise.rest) : 0);
+      restTimer.startRest(restDuration);
       sessionStorage.setItem('active-training-progress', JSON.stringify(data));
       sessionStorage.setItem(`series:${progress.id}:${storageId}`, String(next));
       exerciseLoads.forEach(item => sessionStorage.setItem(`load:${progress.id}:${item.exercise_id}`, String(item.load)));
@@ -176,7 +164,7 @@ export default function ActiveExercise({ mode = 'STUDENT' }: ActiveExerciseProps
   };
 
   const skipExercise = () => {
-    setRestSeconds(0);
+    restTimer.clearRest();
     if (nextPendingExercise) navigate(routes.exercise(nextPendingExercise.id));
     else setFinishOpen(true);
   };
@@ -225,8 +213,8 @@ export default function ActiveExercise({ mode = 'STUDENT' }: ActiveExerciseProps
               </Typography>
             </Box>
 
-            <Box sx={{ py: 2, pl: 3, borderBlock: `1px solid ${tokens.color.line}`, position: 'relative', '&::before': { content: '""', position: 'absolute', left: 0, top: -6, width: 6, height: 36, borderRadius: 3, bgcolor: 'secondary.main' } }}>
-              <Typography sx={{ fontSize: { xs: '1.25rem', sm: '1.5rem' }, fontWeight: 700, transform: 'translateY(-30px)' }}>{activeBlock?.isCombination ? 'Faça todos na ordem abaixo, sem pausa. O descanso começa somente depois do último.' : (exercise.instructions || 'Sem instruções adicionais para este exercício.')}</Typography>
+            <Box sx={{ py: 1.5, pl: 2, borderBottom: `1px solid ${tokens.color.line}`, position: 'relative', '&::before': { content: '""', position: 'absolute', left: 0, top: 14, width: 6, height: 24, borderRadius: 3, bgcolor: 'secondary.main' } }}>
+              <Typography sx={{ fontSize: { xs: '1.25rem', sm: '1.5rem' }, lineHeight: 1.3, fontWeight: 700 }}>{activeBlock?.isCombination ? 'Faça todos na ordem abaixo, sem pausa. O descanso começa somente depois do último.' : (exercise.instructions || 'Sem instruções adicionais para este exercício.')}</Typography>
             </Box>
 
             {activeBlock?.isCombination ? (
@@ -257,15 +245,12 @@ export default function ActiveExercise({ mode = 'STUDENT' }: ActiveExerciseProps
                     </Box>
                   </Paper>
                 ))}
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 2, px: 1 }}>
-                  <Typography fontWeight={700}>Descanso após o último</Typography>
-                  <Typography variant="h3" sx={{ color: 'info.main', fontVariantNumeric: 'tabular-nums' }}>{activeBlock.rest}s</Typography>
-                </Box>
+                <RestCountdown label="Descanso após o último" duration={activeBlock.rest} seconds={restTimer.seconds} onAdjust={restTimer.adjustRest} />
               </Stack>
             ) : (
               <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', borderBottom: `1px solid ${tokens.color.line}` }}>
                 <Box sx={{ py: 2, pr: 2, borderRight: `1px solid ${tokens.color.line}` }}>
-                  <Typography color="text.primary" fontWeight={650} sx={{ transform: 'translateY(-32px)' }}>Carga desta série</Typography>
+                  <Typography fontWeight={650} sx={{ mb: 0.5 }}>Carga desta série</Typography>
                   <TextField
                     value={seriesLoads[exercise.id] || '0'}
                     onChange={(event) => updateSeriesLoad(exercise.id, event.target.value)}
@@ -275,17 +260,16 @@ export default function ActiveExercise({ mode = 'STUDENT' }: ActiveExerciseProps
                     inputProps={{ min: 0, step: 0.5, inputMode: 'decimal', 'aria-label': 'Carga da série em quilogramas' }}
                     InputProps={{ endAdornment: <InputAdornment position="end">kg</InputAdornment> }}
                     sx={{
-                      transform: 'translateY(-32px)',
                       width: '100%',
                       maxWidth: 180,
                       borderBottom: `6px solid ${tokens.color.energy}`,
                       '& .MuiInput-root::before, & .MuiInput-root::after': { display: 'none' },
-                      '& input': { py: 0, fontSize: { xs: '3.2rem', sm: '4rem' }, lineHeight: 1, fontWeight: 800, fontVariantNumeric: 'tabular-nums' },
+                      '& input': { py: 0, height: 'auto', fontSize: { xs: '3.2rem', sm: '4rem' }, lineHeight: 1.15, fontWeight: 800, fontVariantNumeric: 'tabular-nums' },
                       '& .MuiInputAdornment-root': { mt: 1.5 },
                       '& .MuiInputAdornment-root p': { color: 'text.primary', fontSize: '1.75rem', fontWeight: 800 },
                     }}
                   />
-                  <Stack direction="row" spacing={1} sx={{ mt: -3.25 }}>
+                  <Stack direction="row" spacing={1} sx={{ mt: 0.5 }}>
                     <IconButton aria-label="Diminuir carga em 1 kg" onClick={() => adjustLoad(exercise.id, -1)} disabled={savingSeries || allSeriesDone || Number(seriesLoads[exercise.id]) <= 0} sx={{ width: 44, height: 44, border: `1px solid ${tokens.color.line}`, borderRadius: 1.5 }}><Remove /></IconButton>
                     <IconButton aria-label="Aumentar carga em 1 kg" onClick={() => adjustLoad(exercise.id, 1)} disabled={savingSeries || allSeriesDone} sx={{ width: 44, height: 44, border: `1px solid ${tokens.color.line}`, borderRadius: 1.5 }}><Add /></IconButton>
                   </Stack>
@@ -294,15 +278,17 @@ export default function ActiveExercise({ mode = 'STUDENT' }: ActiveExerciseProps
                       ? 'Última carga registrada, ajuste se necessário'
                       : 'Registrada ao concluir'}
                   </Typography>
+                  {!!exercise.repetitions && (
+                    <Typography variant="body2" fontWeight={700} sx={{ mt: 0.5 }}>{exercise.repetitions} repetições por série</Typography>
+                  )}
                 </Box>
-                <Box sx={{ py: 2, pl: 2 }}>
-                  <Typography color="text.primary" fontWeight={650} sx={{ transform: 'translateY(-32px)' }}>{exercise.repetitions ? 'Repetições' : 'Descanso'}</Typography>
-                  <Typography variant="h2" sx={{ fontSize: '3.5rem', fontVariantNumeric: 'tabular-nums', transform: 'translateY(-32px)', width: 'fit-content', borderBottom: `6px solid ${tokens.color.info}`, pb: 0.25 }}>{exercise.repetitions || exercise.rest} {!exercise.repetitions && <Typography component="span" fontSize=".7em" fontWeight="inherit">s</Typography>}</Typography>
+                <Box sx={{ py: 2, pl: { xs: 1.5, sm: 2 } }}>
+                  <RestCountdown duration={exercise.rest} seconds={restTimer.seconds} onAdjust={restTimer.adjustRest} />
                 </Box>
               </Box>
             )}
 
-            <Box aria-label={`${completedSeries} de ${totalSeries} séries concluídas`} sx={{ display: 'grid', gridTemplateColumns: `repeat(${totalSeries}, minmax(0,1fr))`, gap: 1, py: 1, mt: activeBlock?.isCombination ? 0 : '-24px', borderBottom: `1px solid ${tokens.color.line}`, position: 'relative', '&::before': { content: '""', position: 'absolute', left: '9%', right: '9%', top: 27, height: 2, bgcolor: 'divider' } }}>
+            <Box aria-label={`${completedSeries} de ${totalSeries} séries concluídas`} sx={{ display: 'grid', gridTemplateColumns: `repeat(${totalSeries}, minmax(0,1fr))`, gap: 1, py: 1, borderBottom: `1px solid ${tokens.color.line}`, position: 'relative', '&::before': { content: '""', position: 'absolute', left: '9%', right: '9%', top: 27, height: 2, bgcolor: 'divider' } }}>
               {setStops.map((_, index) => {
                 const done = index < completedSeries;
                 const active = index === completedSeries && !allSeriesDone;
@@ -333,17 +319,6 @@ export default function ActiveExercise({ mode = 'STUDENT' }: ActiveExerciseProps
                 );
               })}
             </Box>
-
-            {restSeconds > 0 && (
-              <Paper sx={{ px: 0, py: 1.5, mt: 2, borderBlock: `1px solid ${tokens.color.line}`, borderRadius: 0, bgcolor: 'transparent', textAlign: 'center', transform: 'translateY(-13px)' }}>
-                <Typography fontWeight={800} sx={{ letterSpacing: '.08em' }}>DESCANSO</Typography>
-                <Stack direction="row" alignItems="center" justifyContent="center" spacing={2}>
-                  <Button variant="outlined" aria-label="Diminuir descanso em 10 segundos" onClick={() => setRestSeconds((value) => Math.max(0, value - 10))} sx={{ minWidth: 88, minHeight: 58, px: 1, borderWidth: 2, borderColor: 'primary.main', borderRadius: 1.5, whiteSpace: 'nowrap', fontSize: '1.2rem', fontWeight: 800, '&:hover': { borderWidth: 2, borderColor: 'primary.dark' } }}><Remove />10 s</Button>
-                  <Typography aria-live="polite" variant="h2" sx={{ minWidth: 96, fontSize: '4rem', fontVariantNumeric: 'tabular-nums' }}>{formatTime(restSeconds)}</Typography>
-                  <Button variant="outlined" aria-label="Aumentar descanso em 10 segundos" onClick={() => setRestSeconds((value) => value + 10)} sx={{ minWidth: 88, minHeight: 58, px: 1, borderWidth: 2, borderColor: 'primary.main', borderRadius: 1.5, whiteSpace: 'nowrap', fontSize: '1.2rem', fontWeight: 800, '&:hover': { borderWidth: 2, borderColor: 'primary.dark' } }}><Add />10 s</Button>
-                </Stack>
-              </Paper>
-            )}
 
             {nextPendingExercise && allSeriesDone && (
               <Stack direction="row" alignItems="center" spacing={2} sx={{ mt: 2 }}>

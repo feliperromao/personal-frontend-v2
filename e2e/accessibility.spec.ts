@@ -35,6 +35,7 @@ test('treino ativo não tem violações axe sérias ou críticas', async ({ page
     localStorage.setItem('auth-token', 'axe-token');
     localStorage.setItem('user', JSON.stringify({ name: 'Lucas Aluno', email: 'lucas@example.com', type: 'STUDENT' }));
     sessionStorage.setItem('active-training-progress', JSON.stringify({ id: 'p1', training_id: 't1', exercises, last_loads: { e1: 24, e2: 12 } }));
+    sessionStorage.setItem('rest:p1:e1', JSON.stringify({ endsAt: Date.now() + exercises[0].rest * 1000 }));
   }, { exercises });
   await page.route('**/training-progress/t1', (route) => route.fulfill({
     status: 200,
@@ -48,9 +49,10 @@ test('treino ativo não tem violações axe sérias ou críticas', async ({ page
   }));
   await page.goto('/my-workouts/t1/exercises/e1');
   await expect(page.getByRole('heading', { name: 'Supino inclinado' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Aumentar descanso em 10 segundos' })).toBeVisible();
   await expectNoSeriousViolations(page);
   await page.getByRole('button', { name: /Exercícios ·/ }).click();
-  await expect(page.getByRole('dialog', { name: 'Exercícios do treino' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Etapas do treino' })).toBeVisible();
   await page.waitForTimeout(300);
   await expectNoSeriousViolations(page);
 });
