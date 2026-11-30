@@ -130,7 +130,7 @@ describe('execução do exercício', () => {
       ],
     }));
     expect(await screen.findByText('Série 2 de 3 · 2 exercícios seguidos')).toBeInTheDocument();
-    expect(screen.getByRole('timer', { name: 'Descanso após o último' })).toHaveTextContent('75s');
+    expect(screen.getByRole('timer', { name: 'Descanso após o último' })).toHaveTextContent('01:15');
   });
 
   it('conta o tempo fora do app, ajusta o prazo e encerra o descanso ao retornar', async () => {
@@ -148,19 +148,23 @@ describe('execução do exercício', () => {
       );
 
       const timer = await screen.findByRole('timer', { name: 'Descanso' });
-      expect(timer).toHaveTextContent('60s');
+      expect(timer).toHaveTextContent('01:00');
       expect(screen.getAllByRole('timer')).toHaveLength(1);
       expect(JSON.parse(sessionStorage.getItem('rest:p1:e1')!)).toEqual({ endsAt: startedAt + 60_000 });
 
+      vi.setSystemTime(startedAt + 1_000);
+      fireEvent.focus(window);
+      expect(timer).toHaveTextContent('00:59');
+
       vi.setSystemTime(startedAt + 43_000);
       fireEvent.focus(window);
-      expect(timer).toHaveTextContent('17s');
+      expect(timer).toHaveTextContent('00:17');
       fireEvent.click(screen.getByRole('button', { name: 'Aumentar descanso em 10 segundos' }));
-      expect(timer).toHaveTextContent('27s');
+      expect(timer).toHaveTextContent('00:27');
 
       vi.setSystemTime(startedAt + 71_000);
       fireEvent.focus(window);
-      expect(timer).toHaveTextContent('0s');
+      expect(timer).toHaveTextContent('00:00');
       expect(screen.getByRole('status')).toHaveTextContent('Descanso concluído');
       expect(sessionStorage.getItem('rest:p1:e1')).toBeNull();
     } finally {

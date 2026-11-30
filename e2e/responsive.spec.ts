@@ -39,7 +39,7 @@ test('reproduz a hierarquia aprovada no treino ativo', async ({ page }, testInfo
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/trainings/t1/run/exercises/e1');
   await expect(page.getByRole('heading', { name: 'Supino inclinado' })).toBeVisible();
-  await expect(page.getByRole('timer', { name: 'Descanso' })).toHaveText('72s');
+  await expect(page.getByRole('timer', { name: 'Descanso' })).toHaveText('01:12');
   await page.addStyleTag({ content: ':root { --app-safe-bottom: 34px !important; }' });
   const primaryAction = page.getByRole('button', { name: 'Concluir série' });
   await expect(primaryAction).toBeVisible();

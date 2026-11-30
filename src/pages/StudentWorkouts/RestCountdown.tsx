@@ -9,6 +9,10 @@ interface RestCountdownProps {
 }
 
 export default function RestCountdown({ label = 'Descanso', duration, seconds, onAdjust }: RestCountdownProps) {
+  const totalSeconds = Math.ceil(seconds ?? duration);
+  const minutes = String(Math.floor(totalSeconds / 60)).padStart(2, '0');
+  const remainingSeconds = String(totalSeconds % 60).padStart(2, '0');
+
   return (
     <Stack spacing={0.5} alignItems="flex-start">
       <Typography fontWeight={650}>{label}</Typography>
@@ -25,7 +29,7 @@ export default function RestCountdown({ label = 'Descanso', duration, seconds, o
           borderColor: seconds === null ? 'info.main' : seconds === 0 ? 'success.main' : 'primary.main',
         }}
       >
-        {seconds ?? duration}<Typography component="span" sx={{ ml: 0.5, fontSize: '0.5em', fontWeight: 'inherit' }}>s</Typography>
+        {minutes}:{remainingSeconds}
       </Typography>
       {seconds !== null && seconds > 0 && (
         <Stack direction="row" spacing={0.5}>
