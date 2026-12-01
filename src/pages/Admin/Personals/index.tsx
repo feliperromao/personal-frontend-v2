@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Add, DeleteOutline, EditOutlined, EventAvailableOutlined, Replay } from '@mui/icons-material';
+import { Add, DeleteOutline, EditOutlined, Replay, SwitchAccessShortcutAdd } from '@mui/icons-material';
 import { Alert, Box, Button, Chip, IconButton, Paper, Skeleton, Stack, Typography, useMediaQuery, useTheme } from '@mui/material';
 import { DataGrid, GridActionsCellItem, GridColDef } from '@mui/x-data-grid';
 import { Link } from 'react-router-dom';
@@ -134,7 +134,8 @@ export default function AdminPersonals() {
         if (trialPlans(personal).length > 0) actions.push(
           <GridActionsCellItem
             key="trial"
-            icon={<EventAvailableOutlined />}
+            icon={<SwitchAccessShortcutAdd />}
+            color="primary"
             label={`Liberar teste para ${personal.name}`}
             title="Liberar teste"
             onClick={() => setTrialPersonal(personal)}
@@ -181,7 +182,17 @@ export default function AdminPersonals() {
                 <Typography variant="body2" sx={{ mt: 1.5 }}>{personal.phone || 'Celular não informado'}</Typography>
                 <Typography variant="body2" color="text.secondary">{planLabel(personal)}</Typography>
                 <Stack direction="row" justifyContent="flex-end" alignItems="center" gap={0.5} sx={{ mt: 1 }}>
-                  {trialPlans(personal).length > 0 && <Button aria-label={`Liberar teste para ${personal.name}`} onClick={() => setTrialPersonal(personal)} sx={{ mr: 'auto' }}>Liberar teste</Button>}
+                  {trialPlans(personal).length > 0 && (
+                    <Button
+                      aria-label={`Liberar teste para ${personal.name}`}
+                      color="primary"
+                      startIcon={<SwitchAccessShortcutAdd />}
+                      onClick={() => setTrialPersonal(personal)}
+                      sx={{ mr: 'auto' }}
+                    >
+                      Liberar teste
+                    </Button>
+                  )}
                   <IconButton aria-label={`Editar ${personal.name}`} onClick={() => openEdit(personal)}><EditOutlined /></IconButton>
                   <IconButton aria-label={`Excluir ${personal.name}`} color="error" onClick={() => setDeleteId(personal.id)}><DeleteOutline /></IconButton>
                 </Stack>
