@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { Alert, Box, Button, Stack, TextField, Typography } from '@mui/material';
 import { Controller, useForm } from 'react-hook-form';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import * as yup from 'yup';
 import type { SubscriptionPlan, User } from '../../domain/types';
 import { usePwa } from '../../platform/PwaContext';
@@ -31,11 +31,13 @@ const schema = yup.object({
 export default function RegisterPersonal() {
   const { online } = usePwa();
   const navigate = useNavigate();
+  const [query] = useSearchParams();
+  const requestedPlanId = query.get('plano');
   const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [submitError, setSubmitError] = useState('');
-  const { control, handleSubmit, watch, formState: { errors, isSubmitting } } = useForm<yup.InferType<typeof schema>>({
+  const { control, getValues, handleSubmit, setValue, watch, formState: { errors, isSubmitting } } = useForm<yup.InferType<typeof schema>>({
     resolver: yupResolver(schema),
     defaultValues: { name: '', email: '', phone: '', password: '', confirmation: '', subscription_id: '' },
   });
@@ -45,13 +47,18 @@ export default function RegisterPersonal() {
     setLoading(true);
     try {
       const { data } = await api.get<SubscriptionPlan[]>('/billing/plans', { signal });
+      if (signal?.aborted) return;
       setPlans(data);
+      const selectedId = getValues('subscription_id');
+      if (!data.some((plan) => plan.id === selectedId)) {
+        setValue('subscription_id', data.find((plan) => plan.id === requestedPlanId)?.id ?? '');
+      }
     } catch {
       if (!signal?.aborted) setLoadError(true);
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, []);
+  }, [getValues, requestedPlanId, setValue]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -60,6 +67,8 @@ export default function RegisterPersonal() {
   }, [loadPlans]);
 
   const plan = plans.find((option) => option.id === watch('subscription_id'));
+  const unavailableLinkedPlan = requestedPlanId && !plan && plans.length > 0
+    && !plans.some((option) => option.id === requestedPlanId);
   const submit = handleSubmit(async ({ confirmation: _confirmation, ...values }) => {
     if (!online) return;
     setSubmitError('');
@@ -109,12 +118,13 @@ export default function RegisterPersonal() {
           {loading && <Typography role="status" color="text.secondary">Carregando planos…</Typography>}
           {loadError && <Alert severity="error" action={<Button color="inherit" onClick={() => loadPlans()}>Tentar novamente</Button>}>Não foi possível carregar os planos.</Alert>}
           {!loading && !loadError && plans.length === 0 && <Alert severity="info">Ainda não há planos disponíveis para cadastro.</Alert>}
+          {!loading && !loadError && unavailableLinkedPlan && <Alert severity="info">O plano deste link saiu do catálogo. Escolha um dos planos disponíveis.</Alert>}
           {plans.length > 0 && (
             <Controller name="subscription_id" control={control} render={({ field }) => (
               <PlanOptions labelledBy="registration-plans" plans={plans} value={field.value} onChange={field.onChange} inputRef={field.ref} disabled={isSubmitting} error={errors.subscription_id?.message} />
             )} />
           )}
-          <Button type="submit" variant="contained" size="large" disabled={!online || loading || isSubmitting || !plans.length}>
+          <Button type="submit" variant="contained" size="large" disabled={!online || loading || loadError || isSubmitting || !plans.length}>
             {isSubmitting ? 'Criando conta…' : plan && plan.price_brl > 0 ? 'Criar conta e ir para o pagamento' : 'Criar conta'}
           </Button>
           {plan && plan.price_brl > 0 && <Typography variant="body2" color="text.secondary">Pague uma vez por Pix ou cartão na Asaas. O acesso é liberado após a confirmação.</Typography>}

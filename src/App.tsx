@@ -18,6 +18,7 @@ const Profile = lazy(() => import('./pages/Profile'));
 const EvolutionReport = lazy(() => import('./pages/Reports/EvolutionReport'));
 const AdminPersonals = lazy(() => import('./pages/Admin/Personals'));
 const AdminSubscriptions = lazy(() => import('./pages/Admin/Subscriptions'));
+const AdminExercises = lazy(() => import('./pages/Admin/Exercises'));
 
 function RouteLoading() {
   return (
@@ -39,6 +40,7 @@ export default function App() {
         <Route path="/admin" element={<Navigate to="/admin/personals" replace />} />
         <Route path="/admin/personals" element={<ProtectedRoute allowedType="ADMIN" element={<AdminPersonals />} />} />
         <Route path="/admin/subscriptions" element={<ProtectedRoute allowedType="ADMIN" element={<AdminSubscriptions />} />} />
+        <Route path="/admin/exercises" element={<ProtectedRoute allowedType="ADMIN" element={<AdminExercises />} />} />
         <Route path="/" element={<ProtectedRoute allowedType="PERSONAL" element={<Dashboard />} />} />
         <Route path="/students" element={<ProtectedRoute allowedType="PERSONAL" element={<Students />} />} />
         <Route path="/exercises" element={<ProtectedRoute allowedType="PERSONAL" element={<Exercises />} />} />

@@ -308,13 +308,26 @@ describe('execução do exercício', () => {
     expect(await screen.findByRole('heading', { name: 'Crucifixo com halteres' })).toBeInTheDocument();
   });
 
-  it('permite escolher exercícios fora de ordem e finalizar com pendências', async () => {
+  it.each([
+    {
+      scenario: 'sem registrar séries',
+      completedSeries: [],
+      message: /Essa sessão não conta na atividade da semana/,
+      action: 'Encerrar sessão',
+    },
+    {
+      scenario: 'com séries pendentes',
+      completedSeries: [{ exercise_id: exercise.id, series: 1, load: 10 }],
+      message: /O que ficou pendente será registrado como não realizado/,
+      action: 'Concluir treino',
+    },
+  ])('permite escolher exercícios fora de ordem e finalizar $scenario', async ({ completedSeries, message, action }) => {
     const flexibleTraining = { ...training, exercises: [exercise, secondExercise] };
     sessionStorage.setItem('active-training-progress', JSON.stringify({
       id: 'p1',
       training_id: 't1',
       exercises: flexibleTraining.exercises,
-      completed_series: [],
+      completed_series: completedSeries,
     }));
     mockTrainingRequests(flexibleTraining);
     vi.mocked(api.post).mockResolvedValue({ data: {} } as never);
@@ -334,8 +347,8 @@ describe('execução do exercício', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Exercícios · 0\/2/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Finalizar treino' }));
-    expect(await screen.findByText(/O que ficou pendente será registrado como não realizado/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Concluir treino' }));
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: action }));
 
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/training-progress/finish', {
       id: 'p1',

@@ -104,6 +104,7 @@ export default function ActiveExercise({ mode = 'STUDENT' }: ActiveExerciseProps
   const allSeriesDone = Boolean(exercise && completedSeries >= totalSeries);
   const nextPendingExercise = useMemo(() => findNextPendingExercise(exercises, progress, exerciseId, groups), [exerciseId, exercises, groups, progress]);
   const workoutSummary = useMemo(() => getWorkoutProgress(exercises, progress, groups), [exercises, groups, progress]);
+  const hasRecordedSeries = Boolean(progress?.completed_series?.length);
 
   const updateSeriesLoad = (targetExerciseId: string, value: string) => {
     setSeriesLoads(current => ({ ...current, [targetExerciseId]: value }));
@@ -369,19 +370,25 @@ export default function ActiveExercise({ mode = 'STUDENT' }: ActiveExerciseProps
       />
 
       <Dialog open={finishOpen} onClose={() => !finishing && setFinishOpen(false)} fullWidth maxWidth="sm" aria-labelledby="finish-title">
-        <DialogTitle id="finish-title">Como foi o treino?</DialogTitle>
+        <DialogTitle id="finish-title">{hasRecordedSeries ? 'Como foi o treino?' : 'Encerrar sem séries registradas?'}</DialogTitle>
         <DialogContent>
           <Stack spacing={3} sx={{ pt: 1 }}>
-            {workoutSummary.pendingExercises > 0 ? (
+            {!hasRecordedSeries ? (
+              <Alert severity="warning">
+                {personal
+                  ? 'Nenhuma série foi registrada. Você ainda pode salvar uma anotação sobre a execução.'
+                  : 'Essa sessão não conta na atividade da semana. Você ainda pode deixar um comentário.'}
+              </Alert>
+            ) : workoutSummary.pendingExercises > 0 ? (
               <Alert severity="warning">
                 Você concluiu {workoutSummary.completedSeries} de {workoutSummary.totalSeries} séries em {workoutSummary.completedExercises} de {workoutSummary.totalExercises} exercícios. O que ficou pendente será registrado como não realizado nesta execução.
               </Alert>
             ) : (
               <Alert severity="success">Todos os exercícios e séries foram concluídos.</Alert>
             )}
-            <Typography color="text.secondary">
+            {hasRecordedSeries && <Typography color="text.secondary">
               As cargas informadas em cada série serão mantidas no histórico desta execução para acompanhar sua evolução.
-            </Typography>
+            </Typography>}
             <FormControl>
               <FormLabel id="intensity-label">Intensidade percebida</FormLabel>
               <RadioGroup aria-labelledby="intensity-label" value={status} onChange={(event) => setStatus(event.target.value as FinishStatus)}>
@@ -394,7 +401,9 @@ export default function ActiveExercise({ mode = 'STUDENT' }: ActiveExerciseProps
         </DialogContent>
         <DialogActions>
           <Button startIcon={<Close />} onClick={() => setFinishOpen(false)} disabled={finishing}>Voltar</Button>
-          <Button variant="contained" onClick={finish} disabled={finishing || !online}>{finishing ? 'Enviando…' : 'Concluir treino'}</Button>
+          <Button variant="contained" onClick={finish} disabled={finishing || !online}>
+            {finishing ? 'Enviando…' : hasRecordedSeries ? 'Concluir treino' : 'Encerrar sessão'}
+          </Button>
         </DialogActions>
       </Dialog>
     </Template>

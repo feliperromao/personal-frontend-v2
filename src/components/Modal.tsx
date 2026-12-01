@@ -9,13 +9,17 @@ interface ModalProps {
   handleClose: () => void;
   handleSubmit: () => void;
   submitting?: boolean;
+  submitLabel?: string;
+  submitIcon?: React.ReactNode;
 }
 
-const Modal: React.FC<ModalProps> = ({ title, open, children, handleClose, handleSubmit, submitting = false }) => {
+const Modal: React.FC<ModalProps> = ({ title, open, children, handleClose, handleSubmit, submitting = false, submitLabel = 'Salvar', submitIcon = <Save /> }) => {
   const isMobile = useMediaQuery('(max-width:600px)');
+  const titleId = React.useId();
   return (
     <Dialog
       open={open}
+      aria-labelledby={titleId}
       onClose={(_, reason) => { if (!submitting && reason !== 'backdropClick') handleClose(); }}
       fullScreen={isMobile}
       PaperProps={{
@@ -27,11 +31,11 @@ const Modal: React.FC<ModalProps> = ({ title, open, children, handleClose, handl
         },
       }}
     >
-      <DialogTitle sx={{ position: 'sticky', top: 0, bgcolor: 'background.paper', zIndex: 1, borderBottom: 1, borderColor: 'divider' }}>{title}</DialogTitle>
+      <DialogTitle id={titleId} sx={{ position: 'sticky', top: 0, bgcolor: 'background.paper', zIndex: 1, borderBottom: 1, borderColor: 'divider' }}>{title}</DialogTitle>
       <DialogContent sx={{ paddingTop: '20px!important' }}>{children}</DialogContent>
-      <DialogActions sx={{ position: 'sticky', bottom: 0, bgcolor: 'background.paper', borderTop: 1, borderColor: 'divider', p: 2 }}>
+      <DialogActions sx={{ position: 'sticky', bottom: 0, bgcolor: 'background.paper', borderTop: 1, borderColor: 'divider', p: 2, pb: 'calc(16px + env(safe-area-inset-bottom))' }}>
         <Button type="button" startIcon={<Close />} onClick={handleClose} disabled={submitting}>Cancelar</Button>
-        <Button startIcon={<Save />} variant="contained" type="submit" disabled={submitting}>{submitting ? 'Salvando…' : 'Salvar'}</Button>
+        <Button startIcon={submitIcon} variant="contained" type="submit" disabled={submitting}>{submitting ? 'Salvando…' : submitLabel}</Button>
       </DialogActions>
     </Dialog>
   )

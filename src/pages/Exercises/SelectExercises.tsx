@@ -1,188 +1,202 @@
-import * as React from 'react';
-import {
-  Box, Checkbox, Dialog, IconButton, InputAdornment, List,
-  ListItem, ListItemButton, ListItemIcon, ListItemText, Slide, TextField, Typography, CircularProgress, Pagination, MenuItem, Select, FormControl, Stack
-} from '@mui/material';
-import { TransitionProps } from '@mui/material/transitions';
-import SearchIcon from "@mui/icons-material/Search";
-import { GridCloseIcon } from "@mui/x-data-grid";
-import { Exercise, ExerciseInput, exerciseCategories } from '../../domain/types';
-import api from '../@shared/api';
-import AddButton from '../../components/AddButton';
-import ExerciseForm from './ExerciseForm';
+import { useEffect, useId, useState } from 'react';
+import { Add, CheckBox, CheckBoxOutlineBlank, Close, Replay } from '@mui/icons-material';
+import { Alert, Box, Button, Dialog, IconButton, List, ListItem, ListItemButton, ListItemIcon, ListItemText, Pagination, Skeleton, Stack, Tab, Tabs, Typography, useMediaQuery, useTheme } from '@mui/material';
+import { filterExercises, getExerciseCategory } from '../../domain/exerciseCatalog';
+import { DefaultExercise, Exercise, ExerciseInput } from '../../domain/types';
 import { handleOpenNotification, SNACKBAR_TYPES } from '../../components/MySnackbar';
+import api from '../@shared/api';
+import ExerciseFilters from './ExerciseFilters';
+import ExerciseForm from './ExerciseForm';
+import ExercisePrescriptionForm from './ExercisePrescriptionForm';
+
 const URL = '/exercises';
+const PAGE_SIZE = 10;
 
-const Transition = React.forwardRef(function Transition(
-  props: TransitionProps & { children: React.ReactElement<unknown> },
-  ref: React.Ref<unknown>,
-) {
-  return <Slide direction="up" ref={ref} {...props} />;
-});
-
-interface SelectExercisesProps {
-  isOpen: boolean;
-  selected?: Exercise[];
-  handleClose: () => void;
-  addExercise: (item: Exercise) => void;
-  removeExercise: (item: Exercise) => void;
+interface PersonalExercisesPage {
+  data: Exercise[];
+  total_documents: number;
+  per_page: number;
 }
 
-const SelectExercises: React.FC<SelectExercisesProps> = ({ isOpen, selected, handleClose, addExercise, removeExercise }) => {
-  const [exercises, setExercises] = React.useState<Exercise[]>([]);
-  const [currentPage, setCurrentPage] = React.useState<number>(1);
-  const [totalPages, setTotalPages] = React.useState<number>(1);
-  const [loading, setLoading] = React.useState<boolean>(false);
-  const [search, setSearch] = React.useState<string>('');
-  const [checked, setChecked] = React.useState<string[]>([]);
-  const [typeFilter, setTypeFilter] = React.useState<string>('');
-  const [showExerciseModal, setShowExerciseModal] = React.useState(false);
+interface Props {
+  isOpen: boolean;
+  selected: Exercise[];
+  handleClose: () => void;
+  addExercise: (exercise: Exercise) => void;
+  removeExercise: (id: string) => void;
+}
 
-  React.useEffect(() => {
-    fetchExercises();
-    if (selected?.length) {
-      const ids = selected?.map(item => item.id)
-      setChecked(ids)
-    }
-  }, [currentPage, search, typeFilter, selected]);
+export default function SelectExercises({ isOpen, selected, handleClose, addExercise, removeExercise }: Props) {
+  const theme = useTheme();
+  const mobile = useMediaQuery(theme.breakpoints.down('sm'));
+  const [source, setSource] = useState<'personal' | 'catalog'>('personal');
+  const [personalExercises, setPersonalExercises] = useState<Exercise[]>([]);
+  const [catalog, setCatalog] = useState<DefaultExercise[] | null>(null);
+  const [page, setPage] = useState(1);
+  const [personalPages, setPersonalPages] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  const [search, setSearch] = useState('');
+  const [group, setGroup] = useState('');
+  const [showExerciseForm, setShowExerciseForm] = useState(false);
+  const [configuring, setConfiguring] = useState<DefaultExercise>();
+  const id = useId();
+  const selectedIds = new Set(selected.map((exercise) => exercise.id));
 
-  const fetchExercises = async () => {
+  useEffect(() => {
+    if (!isOpen) setCatalog(null);
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || source !== 'personal') return;
+    const controller = new AbortController();
     setLoading(true);
-    try {
-      const response = await api.get(URL, {
-        params: { page: currentPage, search, exercise_type: typeFilter },
-      });
-      setExercises(response.data.data);
-      setTotalPages(Math.ceil(response.data.total_documents / response.data.per_page));
-    } finally {
-      setLoading(false);
+    setLoadError(false);
+
+    async function load() {
+      try {
+        const { data } = await api.get<PersonalExercisesPage>(URL, {
+          signal: controller.signal,
+          params: { page, search, exercise_type: group },
+        });
+        if (controller.signal.aborted) return;
+        setPersonalExercises(data.data);
+        setPersonalPages(Math.ceil(data.total_documents / data.per_page));
+      } catch {
+        if (!controller.signal.aborted) setLoadError(true);
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
     }
-  };
 
-  const handleToggle = (value: string) => () => {
-    setChecked((prevChecked) =>
-      prevChecked.includes(value)
-        ? prevChecked.filter((id) => id !== value)
-        : [...prevChecked, value]
-    );
+    void load();
+    return () => controller.abort();
+  }, [isOpen, source, page, search, group, refresh]);
 
-    const wasChecked = checked.includes(value);
-    const exercise = exercises.find(item => item.id === value);
-    if (exercise) {
-      wasChecked ? removeExercise(exercise) : addExercise(exercise);
+  useEffect(() => {
+    if (!isOpen || source !== 'catalog' || catalog !== null) return;
+    const controller = new AbortController();
+    setLoading(true);
+    setLoadError(false);
+
+    async function load() {
+      try {
+        const { data } = await api.get<DefaultExercise[]>(`${URL}/defaults`, { signal: controller.signal });
+        if (!Array.isArray(data)) throw new Error('Catálogo inválido');
+        if (!controller.signal.aborted) setCatalog(data);
+      } catch {
+        if (!controller.signal.aborted) setLoadError(true);
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
     }
+
+    void load();
+    return () => controller.abort();
+  }, [isOpen, source, catalog, refresh]);
+
+  const catalogItems = source === 'catalog' ? filterExercises(catalog ?? [], search, group) : [];
+  const rows: DefaultExercise[] = source === 'catalog' ? catalogItems.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) : personalExercises;
+  const pages = source === 'catalog' ? Math.ceil(catalogItems.length / PAGE_SIZE) : personalPages;
+  const showLoading = source === 'catalog' && catalog !== null ? false : loading;
+  const showError = !(source === 'catalog' && catalog !== null) && loadError;
+
+  const handleSaveExercise = async (values: ExerciseInput) => {
+    const { data } = await api.post<{ data: Exercise }>(URL, values);
+    addExercise(data.data);
+    setShowExerciseForm(false);
+    setRefresh((current) => current + 1);
+    handleOpenNotification('Exercício cadastrado com sucesso!', SNACKBAR_TYPES.success);
   };
-
-  const handleOpenModalExercises = () => {
-    setShowExerciseModal(true)
-  }
-
-  const handleCloseModalExercises = () => {
-    setShowExerciseModal(false)
-  }
-
-  const handleSaveExercise = async (exercise: ExerciseInput) => {
-    await api.post(URL,
-      {
-        name: exercise.name,
-        type: exercise.type,
-        instructions: exercise.instructions,
-        video: exercise.video,
-        rest: exercise.rest,
-        series: exercise.series,
-      }).then(async (result) => {
-        await fetchExercises();
-        handleCloseModalExercises();
-        handleOpenNotification("Exercício cadastrado com sucesso!", SNACKBAR_TYPES.success);
-        const exercise: Exercise = result.data.data
-        setChecked([...checked, exercise.id])
-        addExercise(exercise)
-      }).catch(() => {
-        handleOpenNotification("Falha ao cadastrar exercício", SNACKBAR_TYPES.error);
-      })
-  }
 
   return (
-    <Dialog fullScreen open={isOpen} onClose={handleClose} TransitionComponent={Transition}>
-      <Box sx={{ position: 'sticky', top: 0, zIndex: 2, bgcolor: 'background.paper', borderBottom: 1, borderColor: 'divider', p: 2, pt: 'calc(16px + env(safe-area-inset-top))' }}>
-        <Stack direction="row" alignItems="center" spacing={1} mb={1.5}>
-          <IconButton edge="start" onClick={handleClose} aria-label="Fechar seletor de exercícios">
-            <GridCloseIcon />
-          </IconButton>
-          <Typography variant="h5">Adicionar exercícios</Typography>
-        </Stack>
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-          <TextField
-            variant="outlined"
-            placeholder="Pesquisar..."
-            size="small"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <SearchIcon />
-                </InputAdornment>
-              ),
-            }}
-            fullWidth
-            inputProps={{ 'aria-label': 'Pesquisar exercícios' }}
-          />
-          <FormControl size="small" sx={{ minWidth: { sm: 190 } }}>
-            <Select
-              variant='outlined'
-              value={typeFilter}
-              onChange={(event) => setTypeFilter(event.target.value)}
-              displayEmpty inputProps={{ 'aria-label': 'Filtrar por grupo muscular' }}
-            >
-              <MenuItem value="">Todos</MenuItem>
-              {exerciseCategories.map((type) => (
-                <MenuItem key={type.name} value={type.name}>{type.type}</MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-        </Stack>
+    <Dialog
+      fullScreen={mobile}
+      fullWidth
+      maxWidth="sm"
+      open={isOpen}
+      onClose={handleClose}
+      aria-labelledby={`${id}-title`}
+      PaperProps={{ sx: { borderRadius: { xs: 0, sm: 2 } } }}
+    >
+      <Box sx={{ position: 'sticky', top: 0, zIndex: 2, bgcolor: 'background.paper', borderBottom: 1, borderColor: 'divider', px: 2, pt: 'calc(16px + env(safe-area-inset-top))' }}>
+        <Box sx={{ maxWidth: 840, mx: 'auto' }}>
+          <Stack direction="row" alignItems="center" spacing={1} mb={1}>
+            <IconButton edge="start" onClick={handleClose} aria-label="Fechar seletor de exercícios"><Close /></IconButton>
+            <Typography variant="h5" component="h2" id={`${id}-title`}>Adicionar exercícios</Typography>
+          </Stack>
+          <Tabs value={source} onChange={(_, value) => { setSource(value); setPage(1); }} aria-label="Origem dos exercícios" variant="fullWidth" sx={{ maxWidth: 420 }}>
+            <Tab value="personal" label="Meus exercícios" id={`${id}-personal`} aria-controls={`${id}-panel`} />
+            <Tab value="catalog" label="Exercícios padrão" id={`${id}-catalog`} aria-controls={`${id}-panel`} />
+          </Tabs>
+        </Box>
       </Box>
-      {loading ? (
-        <CircularProgress sx={{ display: 'block', margin: 'auto', mt: 3 }} />
-      ) : (
-        <>
-          <List>
-            {exercises.map((exercise) => (
-              <ListItem key={exercise.id}>
-                <ListItemButton onClick={handleToggle(exercise.id)} dense>
-                  <ListItemIcon>
-                    <Checkbox
-                      edge="start"
-                      checked={checked.includes(exercise.id)}
-                      tabIndex={-1}
-                      disableRipple
-                    />
-                  </ListItemIcon>
+
+      <Stack role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${source}`} spacing={2} sx={{ px: 2, pt: 2, pb: 'calc(24px + env(safe-area-inset-bottom))' }}>
+        <ExerciseFilters search={search} group={group} onSearch={(value) => { setSearch(value); setPage(1); }} onGroup={(value) => { setGroup(value); setPage(1); }} />
+
+        {showError ? (
+          <Alert severity="error" action={<Button color="inherit" startIcon={<Replay />} onClick={() => setRefresh((current) => current + 1)}>Tentar novamente</Button>}>
+            Não foi possível carregar os exercícios.
+          </Alert>
+        ) : showLoading ? (
+          <Stack spacing={1} role="status" aria-label="Carregando exercícios">
+            {[1, 2, 3].map((item) => <Skeleton key={item} variant="rounded" height={52} />)}
+          </Stack>
+        ) : !rows.length ? (
+          <Typography color="text.secondary" sx={{ py: 2 }}>
+            {search.trim() || group ? 'Nenhum exercício encontrado. Tente outro nome ou grupo muscular.' : source === 'catalog' ? 'Nenhum exercício padrão disponível.' : 'Você ainda não cadastrou exercícios.'}
+          </Typography>
+        ) : (
+          <List disablePadding sx={{ borderTop: 1, borderColor: 'divider' }}>
+            {source === 'catalog' ? rows.map((exercise) => {
+              const added = selectedIds.has(exercise.id);
+              const category = getExerciseCategory(exercise.type)?.type || exercise.type;
+              return (
+                <ListItem key={exercise.id} disableGutters divider sx={{ gap: 1.5, py: 1 }}>
                   <ListItemText
-                    primary={<Typography sx={{ fontWeight: 800 }}>{exercise.name}</Typography>}
-                    secondary={<Typography sx={{ fontSize: '0.8em' }}>{exercise.series} séries{exercise.instructions ? ` · ${exercise.instructions}` : ''}</Typography>}
+                    primary={exercise.name}
+                    secondary={[category, exercise.instructions].filter(Boolean).join(' · ') || undefined}
+                    sx={{ minWidth: 0, overflowWrap: 'anywhere', '& .MuiListItemText-primary': { fontWeight: 750 } }}
                   />
-                </ListItemButton>
-              </ListItem>
-            ))}
+                  <Button
+                    sx={{ flexShrink: 0 }}
+                    aria-label={`${added ? 'Remover' : 'Adicionar'} ${exercise.name}`}
+                    onClick={() => added ? removeExercise(exercise.id) : setConfiguring(exercise)}
+                  >
+                    {added ? 'Remover' : 'Adicionar'}
+                  </Button>
+                </ListItem>
+              );
+            }) : personalExercises.map((exercise) => {
+              const added = selectedIds.has(exercise.id);
+              return (
+                <ListItem key={exercise.id} disablePadding divider>
+                  <ListItemButton aria-pressed={added} onClick={() => added ? removeExercise(exercise.id) : addExercise(exercise)}>
+                    <ListItemIcon>{added ? <CheckBox color="primary" /> : <CheckBoxOutlineBlank />}</ListItemIcon>
+                    <ListItemText
+                      primary={exercise.name}
+                      secondary={`${exercise.series} séries${exercise.instructions ? ` · ${exercise.instructions}` : ''}`}
+                      sx={{ minWidth: 0, overflowWrap: 'anywhere', '& .MuiListItemText-primary': { fontWeight: 750 } }}
+                    />
+                  </ListItemButton>
+                </ListItem>
+              );
+            })}
           </List>
-          <Pagination
-            count={totalPages}
-            page={currentPage}
-            onChange={(_, value) => setCurrentPage(value)}
-            sx={{ display: 'flex', justifyContent: 'center', mt: 2, mb: 2 }}
-          />
-          <ExerciseForm
-            exercise={undefined}
-            isOpen={showExerciseModal}
-            onSubmit={handleSaveExercise}
-            handleClose={handleCloseModalExercises} />
-          <AddButton onClick={handleOpenModalExercises} />
-        </>
+        )}
+        {!showLoading && !showError && pages > 1 && <Pagination count={pages} page={page} onChange={(_, value) => setPage(value)} sx={{ alignSelf: 'center' }} />}
+        {source === 'personal' && <Button startIcon={<Add />} onClick={() => setShowExerciseForm(true)} sx={{ alignSelf: 'flex-start' }}>Cadastrar exercício</Button>}
+      </Stack>
+
+      <ExerciseForm isOpen={showExerciseForm} onSubmit={handleSaveExercise} handleClose={() => setShowExerciseForm(false)} />
+      {configuring && (
+        <ExercisePrescriptionForm name={configuring.name} onClose={() => setConfiguring(undefined)} onSubmit={(values) => {
+          addExercise({ ...configuring, ...values, personal_id: '' });
+          setConfiguring(undefined);
+        }} />
       )}
     </Dialog>
   );
-};
-
-export default SelectExercises;
+}

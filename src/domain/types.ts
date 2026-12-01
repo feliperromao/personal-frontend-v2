@@ -54,6 +54,7 @@ export interface Exercise {
   id: string;
   name: string;
   type: string;
+  personal_id?: string;
   instructions?: string;
   video?: string;
   rest: number;
@@ -69,6 +70,9 @@ export interface ExerciseInput {
   rest: number;
   series: number;
 }
+
+export type DefaultExercise = Pick<Exercise, 'id' | 'name' | 'type' | 'instructions' | 'video'>;
+export type DefaultExerciseInput = Pick<ExerciseInput, 'name' | 'type' | 'instructions' | 'video'>;
 
 export interface ExerciseGroup {
   id: string;

@@ -95,12 +95,12 @@ export default function SubscriptionForm({ plan, open, onClose, onSubmit }: Subs
           <Controller name="price_brl" control={control} render={({ field }) => (
             <TextField
               {...field}
-              label="Preço do plano"
+              label="Valor de ativação"
               type="number"
               required
               fullWidth
               error={Boolean(errors.price_brl)}
-              helperText={errors.price_brl?.message || 'Valor cobrado na ativação ou na troca para este plano.'}
+              helperText={errors.price_brl?.message || 'Pagamento único ao ativar ou trocar para este plano. Informe zero para um plano gratuito.'}
               inputProps={{ min: 0, step: 0.01 }}
               InputProps={{ startAdornment: <InputAdornment position="start">R$</InputAdornment> }}
               onChange={(event) => field.onChange(Number(event.target.value))}

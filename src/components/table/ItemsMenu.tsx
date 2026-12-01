@@ -6,14 +6,17 @@ import MenuItem from '@mui/material/MenuItem';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
+import ContentCopyOutlined from '@mui/icons-material/ContentCopyOutlined';
 import { Divider } from '@mui/material';
 import { GridRowId } from '@mui/x-data-grid';
 
 interface ItemsMenuProps {
   rowId: GridRowId;
   children?: ReactNode;
+  label?: string;
   handleDelete: (id: GridRowId) => void;
   handleEdit: (id: GridRowId) => void;
+  handleCopy?: (id: GridRowId) => void;
 }
 
 const StyledMenu = styled((props: MenuProps) => (
@@ -59,8 +62,10 @@ const StyledMenu = styled((props: MenuProps) => (
   },
 }));
 
-const ItemsMenu: React.FC<ItemsMenuProps> = ({ rowId, children, handleDelete, handleEdit }) => {
+const ItemsMenu: React.FC<ItemsMenuProps> = ({ rowId, children, label = 'more', handleDelete, handleEdit, handleCopy }) => {
   const [anchorEl, setAnchorEl] = React.useState<null | HTMLElement>(null);
+  const buttonId = React.useId();
+  const menuId = `${buttonId}-menu`;
   const open = Boolean(anchorEl);
   const handleClick = (event: React.MouseEvent<HTMLElement>) => {
     setAnchorEl(event.currentTarget);
@@ -82,19 +87,19 @@ const ItemsMenu: React.FC<ItemsMenuProps> = ({ rowId, children, handleDelete, ha
   return (
     <div>
       <IconButton
-        aria-label="more"
-        id="long-button"
-        aria-controls={open ? 'long-menu' : undefined}
+        aria-label={label}
+        id={buttonId}
+        aria-controls={open ? menuId : undefined}
         aria-expanded={open ? 'true' : undefined}
-        aria-haspopup="true"
+        aria-haspopup="menu"
         onClick={handleClick}
       >
         <MoreVertIcon />
       </IconButton>
       <StyledMenu
-        id="demo-customized-menu"
+        id={menuId}
         MenuListProps={{
-          'aria-labelledby': 'demo-customized-button',
+          'aria-labelledby': buttonId,
         }}
         anchorEl={anchorEl}
         open={open}
@@ -106,6 +111,12 @@ const ItemsMenu: React.FC<ItemsMenuProps> = ({ rowId, children, handleDelete, ha
           <EditIcon />
           Editar
         </MenuItem>
+        {handleCopy && (
+          <MenuItem onClick={() => { handleClose(); handleCopy(rowId); }} disableRipple>
+            <ContentCopyOutlined />
+            Copiar treino
+          </MenuItem>
+        )}
         <MenuItem onClick={onDeleteClick} disableRipple>
           <DeleteIcon />
           Excluir

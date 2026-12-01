@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Add, ArrowDownward, ArrowUpward, Close, Delete, LinkOutlined, LinkOffOutlined, Save } from '@mui/icons-material';
+import { Add, ArrowDownward, ArrowUpward, Close, Delete, EditOutlined, LinkOutlined, LinkOffOutlined, Save } from '@mui/icons-material';
 import { Alert, Autocomplete, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton, Paper, Stack, Switch, TextField, Typography, useMediaQuery, useTheme } from '@mui/material';
 import { Exercise, ExerciseGroup, Training, TrainingInput } from '../../domain/types';
 import { getWorkoutBlocks } from '../../domain/workoutBlocks';
 import { tokens } from '../../theme';
+import ExercisePrescriptionForm from '../Exercises/ExercisePrescriptionForm';
 import SelectExercises from '../Exercises/SelectExercises';
 
 export interface Option { label: string; value: string }
@@ -38,6 +39,7 @@ export default function TrainingForm({ training, isOpen, students, onSubmit, han
   const [groups, setGroups] = useState<ExerciseGroup[]>([]);
   const [selectedForCombination, setSelectedForCombination] = useState<string[]>([]);
   const [selectorOpen, setSelectorOpen] = useState(false);
+  const [editingExercise, setEditingExercise] = useState<Exercise>();
   const [dirty, setDirty] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -156,7 +158,7 @@ export default function TrainingForm({ training, isOpen, students, onSubmit, han
                   {block.exercises.map((exercise, exerciseIndex) => (
                     <Box key={exercise.id} sx={{ py: 1.5, display: 'grid', gridTemplateColumns: '36px minmax(0,1fr) auto', gap: 1.5, alignItems: 'center' }}>
                       <Box sx={{ width: 32, height: 32, borderRadius: '50%', bgcolor: 'primary.main', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 800 }}>{exerciseIndex + 1}</Box>
-                      <Box minWidth={0}><Typography fontWeight={750}>{exercise.name}</Typography><Typography variant="body2" color="text.secondary" noWrap>{exercise.instructions || 'Sem orientação adicional'}</Typography></Box>
+                      <Box minWidth={0}><Typography fontWeight={750} sx={{ overflowWrap: 'anywhere' }}>{exercise.name}</Typography><Typography variant="body2" color="text.secondary" noWrap>{exercise.instructions || 'Sem orientação adicional'}</Typography></Box>
                       <IconButton aria-label={`Remover ${exercise.name}`} color="error" onClick={() => remove(exercise.id)}><Delete /></IconButton>
                     </Box>
                   ))}
@@ -172,8 +174,9 @@ export default function TrainingForm({ training, isOpen, students, onSubmit, han
                 <Paper key={exercise.id} sx={{ p: 2, border: `1px solid ${tokens.color.line}`, display: 'grid', gridTemplateColumns: { xs: '44px minmax(0,1fr)', sm: '44px 44px minmax(0,1fr) auto' }, gap: 1.25, alignItems: 'center' }}>
                   <Checkbox checked={selectedForCombination.includes(exercise.id)} onChange={() => toggleCombinationSelection(exercise.id)} inputProps={{ 'aria-label': `Selecionar ${exercise.name} para combinar` }} />
                   <Box sx={{ width: 40, height: 40, borderRadius: '50%', bgcolor: 'primary.main', color: '#fff', display: { xs: 'none', sm: 'grid' }, placeItems: 'center', fontWeight: 800 }}>{index + 1}</Box>
-                  <Box minWidth={0}><Typography fontWeight={750}>{exercise.name}</Typography><Typography variant="body2" color="text.secondary" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{exercise.instructions || `${exercise.series} séries · ${exercise.rest}s de descanso`}</Typography></Box>
+                  <Box minWidth={0}><Typography fontWeight={750} sx={{ overflowWrap: 'anywhere' }}>{exercise.name}</Typography><Typography variant="body2" color="text.secondary" noWrap>{exercise.personal_id === '' || !exercise.instructions ? `${exercise.series} séries · ${exercise.rest}s de descanso` : exercise.instructions}</Typography></Box>
                   <Stack direction="row" flexWrap="wrap" justifyContent="flex-end" sx={{ gridColumn: { xs: '2', sm: 'auto' } }}>
+                    {exercise.personal_id === '' && <IconButton aria-label={`Editar séries e descanso de ${exercise.name}`} onClick={() => setEditingExercise(exercise)}><EditOutlined /></IconButton>}
                     <IconButton aria-label={`Mover ${exercise.name} para cima`} disabled={index === 0} onClick={() => move(index, -1)}><ArrowUpward /></IconButton>
                     <IconButton aria-label={`Mover ${exercise.name} para baixo`} disabled={index === blocks.length - 1} onClick={() => move(index, 1)}><ArrowDownward /></IconButton>
                     <IconButton aria-label={`Remover ${exercise.name}`} color="error" onClick={() => remove(exercise.id)}><Delete /></IconButton>
@@ -189,7 +192,17 @@ export default function TrainingForm({ training, isOpen, students, onSubmit, han
         <Button startIcon={<Close />} onClick={close} disabled={submitting}>Cancelar</Button>
         <Button type="submit" variant="contained" startIcon={<Save />} disabled={submitting}>{submitting ? 'Salvando…' : 'Salvar treino'}</Button>
       </DialogActions>
-      <SelectExercises isOpen={selectorOpen} handleClose={() => setSelectorOpen(false)} addExercise={(item) => { if (!exercises.some((exercise) => exercise.id === item.id)) { setExercises((current) => [...current, item]); setDirty(true); } }} selected={exercises} removeExercise={(item) => remove(item.id)} />
+      <SelectExercises isOpen={selectorOpen} handleClose={() => setSelectorOpen(false)} addExercise={(item) => {
+        setExercises((current) => current.some((exercise) => exercise.id === item.id) ? current : [...current, item]);
+        setDirty(true);
+      }} selected={exercises} removeExercise={remove} />
+      {editingExercise && (
+        <ExercisePrescriptionForm name={editingExercise.name} initial={editingExercise} onClose={() => setEditingExercise(undefined)} onSubmit={(values) => {
+          setExercises((current) => current.map((exercise) => exercise.id === editingExercise.id ? { ...exercise, ...values } : exercise));
+          setDirty(true);
+          setEditingExercise(undefined);
+        }} />
+      )}
     </Dialog>
   );
 }

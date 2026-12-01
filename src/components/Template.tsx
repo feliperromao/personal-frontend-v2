@@ -72,6 +72,7 @@ const studentItems = [
 const adminItems = [
   { label: 'Personals', mobileLabel: 'Personals', path: '/admin/personals', icon: <AdminPanelSettingsOutlined /> },
   { label: 'Planos', mobileLabel: 'Planos', path: '/admin/subscriptions', icon: <CreditCardOutlined /> },
+  { label: 'Exercícios padrão', mobileLabel: 'Exercícios', path: '/admin/exercises', icon: <FitnessCenterOutlined /> },
 ];
 
 function pathIsActive(current: string, target: string) {

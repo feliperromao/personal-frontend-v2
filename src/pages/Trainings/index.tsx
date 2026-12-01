@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { DeleteOutline, EditOutlined, NavigateBefore, NavigateNext, PlayArrow, Replay } from '@mui/icons-material';
+import { ContentCopyOutlined, DeleteOutline, EditOutlined, NavigateBefore, NavigateNext, PlayArrow, Replay } from '@mui/icons-material';
 import { Alert, Autocomplete, Box, Button, Chip, IconButton, Paper, Skeleton, Stack, TextField, Typography, useMediaQuery, useTheme } from '@mui/material';
 import { DataGrid, GridColDef, GridPaginationModel, GridRowId } from '@mui/x-data-grid';
+import { closeSnackbar, enqueueSnackbar } from 'notistack';
 import { Link } from 'react-router-dom';
 import DeleteDialog from '../../components/DeleteDialog';
 import FloatingButton from '../../components/FloatingButton';
@@ -12,6 +13,7 @@ import { Training, TrainingInput, TrainingProgress, User } from '../../domain/ty
 import { tokens } from '../../theme';
 import api from '../@shared/api';
 import { paginationModel } from '../@shared/pagination';
+import CopyTrainingDialog from './CopyTrainingDialog';
 import TrainingForm, { Option, toTrainingInput } from './TrainingForm';
 import { handleOpenNotification, SNACKBAR_TYPES } from '../../components/MySnackbar';
 
@@ -22,6 +24,7 @@ export default function Trainings() {
   const mobile = useMediaQuery(theme.breakpoints.down('md'));
   const [items, setItems] = useState<Training[]>([]);
   const [students, setStudents] = useState<Option[]>([]);
+  const [studentsStatus, setStudentsStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [student, setStudent] = useState<Option | null>(null);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
@@ -30,6 +33,7 @@ export default function Trainings() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState<Training>();
+  const [copying, setCopying] = useState<Training & { id: string }>();
   const [formOpen, setFormOpen] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
@@ -47,12 +51,39 @@ export default function Trainings() {
     finally { setLoading(false); }
   }, [page, search, student?.value]);
 
-  useEffect(() => { fetchItems(); }, [fetchItems]);
-  useEffect(() => {
-    api.get('/students/list-all').then(({ data }) => setStudents(data.map((user: User) => ({ label: user.name, value: user.id || '' })))).catch(() => setError('Os treinos foram carregados, mas a lista de alunos não está disponível.'));
+  const fetchStudents = useCallback(async () => {
+    setStudentsStatus('loading');
+    try {
+      const { data } = await api.get<User[]>('/students/list-all');
+      setStudents(data.flatMap((user) => user.id ? [{ label: user.name, value: user.id }] : []));
+      setStudentsStatus('ready');
+    } catch {
+      setStudentsStatus('error');
+    }
   }, []);
 
+  useEffect(() => { fetchItems(); }, [fetchItems]);
+  useEffect(() => { fetchStudents(); }, [fetchStudents]);
+
   const edit = (id: GridRowId) => { setEditing(items.find((item) => item.id === id.toString())); setFormOpen(true); };
+  const copy = (training: Training) => {
+    if (training.id) setCopying({ ...training, id: training.id });
+  };
+  const handleCopied = (training: Training) => {
+    setCopying(undefined);
+    void fetchItems();
+    enqueueSnackbar('Cópia criada com sucesso.', {
+      variant: 'success',
+      autoHideDuration: 6000,
+      action: (key) => (
+        <Button color="inherit" onClick={() => {
+          closeSnackbar(key);
+          setEditing(training);
+          setFormOpen(true);
+        }}>Editar cópia</Button>
+      ),
+    });
+  };
   const submit = async (training: TrainingInput) => {
     const payload = toTrainingInput(training);
     try {
@@ -87,7 +118,19 @@ export default function Trainings() {
         </Button>
       ),
     },
-    { field: 'actions', type: 'actions', headerName: 'Ações', width: 90, getActions: ({ id }) => [<ItemsMenu key={id} rowId={id} handleDelete={() => setDeleteId(id.toString())} handleEdit={() => edit(id)} />] },
+    {
+      field: 'actions', type: 'actions', headerName: 'Ações', width: 90,
+      getActions: ({ id, row }) => [
+        <ItemsMenu
+          key={id}
+          rowId={id}
+          label={`Ações de ${row.name}`}
+          handleEdit={edit}
+          handleCopy={() => copy(row as Training)}
+          handleDelete={() => setDeleteId(id.toString())}
+        />,
+      ],
+    },
   ];
 
   return (
@@ -98,6 +141,11 @@ export default function Trainings() {
           <Autocomplete options={students} value={student} onChange={(_, value) => { setStudent(value); setPage(0); }} sx={{ minWidth: { xs: '100%', sm: 220 } }} renderInput={(params) => <TextField {...params} label="Filtrar por aluno" size="small" />} />
         } />
         {error && <Alert severity="error" action={<Button color="inherit" startIcon={<Replay />} onClick={fetchItems}>Tentar novamente</Button>}>{error}</Alert>}
+        {studentsStatus === 'error' && (
+          <Alert severity="warning" action={<Button color="inherit" onClick={fetchStudents}>Recarregar</Button>}>
+            A lista de alunos está indisponível.
+          </Alert>
+        )}
         {mobile ? (
           <Stack spacing={1.5}>
             {loading ? [1, 2, 3].map((item) => <Skeleton key={item} variant="rounded" height={176} />) : items.map((training) => (
@@ -111,10 +159,11 @@ export default function Trainings() {
                 </Stack>
                 <Typography color="text.secondary" sx={{ mt: 1 }}>{training.description}</Typography>
                 <Typography variant="body2" sx={{ mt: 1 }}>{studentName(training.student_id)} · {training.exercises?.length || 0} exercícios</Typography>
-                <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1} sx={{ mt: 1 }}>
+                <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" gap={0.5} sx={{ mt: 1 }}>
                   <Button component={Link} to={`/trainings/${training.id}/run`} startIcon={<PlayArrow />}>{executionLabel(training)} treino</Button>
-                  <Stack direction="row" spacing={0.5}>
+                  <Stack direction="row" spacing={0.5} sx={{ ml: 'auto' }}>
                     <IconButton aria-label={`Editar ${training.name}`} onClick={() => edit(training.id || '')}><EditOutlined /></IconButton>
+                    <IconButton aria-label={`Copiar ${training.name}`} onClick={() => copy(training)}><ContentCopyOutlined /></IconButton>
                     <IconButton aria-label={`Excluir ${training.name}`} color="error" onClick={() => setDeleteId(training.id || null)}><DeleteOutline /></IconButton>
                   </Stack>
                 </Stack>
@@ -127,6 +176,16 @@ export default function Trainings() {
       </Stack>
       <FloatingButton onClick={() => { setEditing(undefined); setFormOpen(true); }} />
       <TrainingForm training={editing} isOpen={formOpen} onSubmit={submit} handleClose={() => { setFormOpen(false); setEditing(undefined); }} students={students} />
+      {copying && (
+        <CopyTrainingDialog
+          training={copying}
+          students={students}
+          studentsStatus={studentsStatus}
+          retryStudents={fetchStudents}
+          onClose={() => setCopying(undefined)}
+          onCopied={handleCopied}
+        />
+      )}
       <DeleteDialog title="Excluir treino" handleCloseDeleteDialog={confirmDelete} isOpen={Boolean(deleteId)} />
     </Template>
   );
