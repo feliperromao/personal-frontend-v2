@@ -184,6 +184,7 @@ export const exerciseCategories: ExerciseCategory[] = [
   { name: "SHOULDERS", type: "Ombros" },
   { name: "BICEPS", type: "Biceps" },
   { name: "TRICEPS", type: "Triceps" },
+  { name: "FOREARMS", type: "Antebraços" },
   { name: "ABS", type: "Abdomem" },
   { name: "GLUTES", type: "Gluteos" },
   { name: "CALVES", type: "Panturrilhas" },
