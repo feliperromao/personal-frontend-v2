@@ -1,9 +1,11 @@
 import { isAxiosError } from 'axios';
-import type { User } from '../../domain/types';
+import type { PlanTrial, User } from '../../domain/types';
 import api from '../@shared/api';
 
 export interface BillingStatus {
   active_plan_id: string | null;
+  subscription_id: string | null;
+  subscription_trial: PlanTrial | null;
   pending_plan_id: string | null;
   can_change_plan: boolean;
   checkout_state: 'creating' | 'open' | 'paid' | 'canceled' | 'expired' | null;
@@ -17,7 +19,8 @@ export function updateStoredPlan(status: BillingStatus, token: string | null) {
   if (user.type !== 'PERSONAL') return;
   localStorage.setItem('user', JSON.stringify({
     ...user,
-    subscription_id: status.active_plan_id,
+    subscription_id: status.subscription_id,
+    subscription_trial: status.subscription_trial,
     pending_subscription_id: status.pending_plan_id,
   }));
 }

@@ -1,22 +1,27 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Add, DeleteOutline, EditOutlined, Replay } from '@mui/icons-material';
+import { Add, DeleteOutline, EditOutlined, EventAvailableOutlined, Replay } from '@mui/icons-material';
 import { Alert, Box, Button, Chip, IconButton, Paper, Skeleton, Stack, Typography, useMediaQuery, useTheme } from '@mui/material';
-import { DataGrid, GridColDef } from '@mui/x-data-grid';
+import { DataGrid, GridActionsCellItem, GridColDef } from '@mui/x-data-grid';
 import { Link } from 'react-router-dom';
 import DeleteDialog from '../../../components/DeleteDialog';
 import { handleOpenNotification, SNACKBAR_TYPES } from '../../../components/MySnackbar';
 import Template from '../../../components/Template';
 import ItemsMenu from '../../../components/table/ItemsMenu';
+import { activePlanTrial, formatTrialExpiry } from '../../../domain/planTrial';
 import { PersonalAccount, PersonalAccountInput, SubscriptionPlan } from '../../../domain/types';
 import get_erros_message from '../../../erros/get_erros_message';
 import { tokens } from '../../../theme';
 import api from '../../@shared/api';
 import PersonalForm from './PersonalForm';
+import TrialForm from './TrialForm';
 
 const URL = '/personals';
 
 function AccessStatus({ personal }: { personal: PersonalAccount }) {
   if (personal.blocked) return <Chip size="small" label="Bloqueado" />;
+  const trial = activePlanTrial(personal.subscription_trial);
+  if (trial) return <Chip size="small" color="info" label={`Teste até ${formatTrialExpiry(trial.expires_at)}`} />;
+  if (!personal.subscription_id && personal.subscription_trial) return <Chip size="small" color="warning" label="Teste expirado" />;
   if (!personal.subscription_id && personal.pending_subscription_id) return <Chip size="small" color="warning" label="Pagamento pendente" />;
   return <Chip size="small" color="success" label="Ativo" />;
 }
@@ -30,6 +35,7 @@ export default function AdminPersonals() {
   const [error, setError] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<PersonalAccount>();
+  const [trialPersonal, setTrialPersonal] = useState<PersonalAccount>();
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
   const fetchPersonals = useCallback(async () => {
@@ -58,9 +64,15 @@ export default function AdminPersonals() {
   };
 
   const planName = (subscriptionId: string | null) => subscriptions.find((plan) => plan.id === subscriptionId)?.name || 'Sem plano';
-  const planLabel = (personal: PersonalAccount) => personal.pending_subscription_id
-    ? `${planName(personal.pending_subscription_id)} (pagamento pendente)`
-    : planName(personal.subscription_id);
+  const planLabel = (personal: PersonalAccount) => {
+    const trial = activePlanTrial(personal.subscription_trial);
+    if (trial) return planName(trial.subscription_id);
+    return personal.pending_subscription_id
+      ? `${planName(personal.pending_subscription_id)} (pagamento pendente)`
+      : planName(personal.subscription_id);
+  };
+
+  const trialPlans = (personal: PersonalAccount) => subscriptions.filter((plan) => plan.id !== personal.subscription_id);
 
   const openEdit = (personal: PersonalAccount) => {
     setEditing(personal);
@@ -98,6 +110,12 @@ export default function AdminPersonals() {
     setDeleteId(null);
   };
 
+  const trialGranted = (personal: PersonalAccount) => {
+    setPersonals((current) => current.map((item) => item.id === personal.id ? personal : item));
+    setTrialPersonal(undefined);
+    handleOpenNotification('Teste liberado com sucesso.', SNACKBAR_TYPES.success);
+  };
+
   const columns: GridColDef[] = [
     { field: 'name', headerName: 'Nome', flex: 1, minWidth: 200 },
     { field: 'email', headerName: 'E-mail', flex: 1, minWidth: 220 },
@@ -109,11 +127,21 @@ export default function AdminPersonals() {
       ),
     },
     {
-      field: 'actions', type: 'actions', headerName: 'Ações', width: 90, getActions: ({ id }) => {
+      field: 'actions', type: 'actions', headerName: 'Ações', width: 110, getActions: ({ id }) => {
         const personal = personals.find((item) => item.id === id);
-        return personal ? [
-          <ItemsMenu key={id} rowId={id} handleEdit={() => openEdit(personal)} handleDelete={() => setDeleteId(personal.id)} />,
-        ] : [];
+        if (!personal) return [];
+        const actions = [];
+        if (trialPlans(personal).length > 0) actions.push(
+          <GridActionsCellItem
+            key="trial"
+            icon={<EventAvailableOutlined />}
+            label={`Liberar teste para ${personal.name}`}
+            title="Liberar teste"
+            onClick={() => setTrialPersonal(personal)}
+          />,
+        );
+        actions.push(<ItemsMenu key="menu" rowId={id} handleEdit={() => openEdit(personal)} handleDelete={() => setDeleteId(personal.id)} />);
+        return actions;
       },
     },
   ];
@@ -152,7 +180,8 @@ export default function AdminPersonals() {
                 </Stack>
                 <Typography variant="body2" sx={{ mt: 1.5 }}>{personal.phone || 'Celular não informado'}</Typography>
                 <Typography variant="body2" color="text.secondary">{planLabel(personal)}</Typography>
-                <Stack direction="row" justifyContent="flex-end" spacing={0.5} sx={{ mt: 1 }}>
+                <Stack direction="row" justifyContent="flex-end" alignItems="center" gap={0.5} sx={{ mt: 1 }}>
+                  {trialPlans(personal).length > 0 && <Button aria-label={`Liberar teste para ${personal.name}`} onClick={() => setTrialPersonal(personal)} sx={{ mr: 'auto' }}>Liberar teste</Button>}
                   <IconButton aria-label={`Editar ${personal.name}`} onClick={() => openEdit(personal)}><EditOutlined /></IconButton>
                   <IconButton aria-label={`Excluir ${personal.name}`} color="error" onClick={() => setDeleteId(personal.id)}><DeleteOutline /></IconButton>
                 </Stack>
@@ -176,6 +205,7 @@ export default function AdminPersonals() {
       </Stack>
 
       <PersonalForm personal={editing} subscriptions={subscriptions} open={formOpen} onClose={() => { setFormOpen(false); setEditing(undefined); }} onSubmit={submit} />
+      {trialPersonal && <TrialForm personal={trialPersonal} plans={trialPlans(trialPersonal)} onClose={() => setTrialPersonal(undefined)} onGranted={trialGranted} />}
       <DeleteDialog title="Excluir personal" isOpen={Boolean(deleteId)} handleCloseDeleteDialog={confirmDelete} />
     </Template>
   );

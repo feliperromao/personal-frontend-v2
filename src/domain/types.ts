@@ -14,9 +14,15 @@ export interface User {
   blocked: boolean;
   subscription_id?: string | null;
   pending_subscription_id?: string | null;
+  subscription_trial?: PlanTrial | null;
 }
 
 export type UserRole = 'ADMIN' | 'PERSONAL' | 'STUDENT';
+
+export interface PlanTrial {
+  subscription_id: string;
+  expires_at: string;
+}
 
 export interface PersonalAccount {
   id: string;
@@ -27,6 +33,7 @@ export interface PersonalAccount {
   type: 'PERSONAL';
   subscription_id: string | null;
   pending_subscription_id?: string | null;
+  subscription_trial?: PlanTrial | null;
 }
 
 export interface PersonalAccountInput {

@@ -1,6 +1,7 @@
 import React from "react";
 import { Navigate, useLocation } from "react-router-dom";
-import { UserRole } from '../domain/types';
+import { activePlanTrial } from '../domain/planTrial';
+import type { User, UserRole } from '../domain/types';
 
 interface ProtectedRouteProps {
   element: React.ReactElement;
@@ -24,8 +25,9 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ element, allowedType, a
   }
 
   try {
-    const user = JSON.parse(userRaw) as { type?: UserRole; subscription_id?: string; pending_subscription_id?: string };
-    if (!allowPendingPayment && user.type === 'PERSONAL' && user.pending_subscription_id && !user.subscription_id) {
+    const user = JSON.parse(userRaw) as Partial<User>;
+    if (!allowPendingPayment && user.type === 'PERSONAL' &&
+      (user.pending_subscription_id || user.subscription_trial) && !user.subscription_id && !activePlanTrial(user.subscription_trial)) {
       return <Navigate to="/assinatura" replace />;
     }
     if (allowedType === 'ALL' || user.type === allowedType) return element;
