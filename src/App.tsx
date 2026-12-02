@@ -9,6 +9,7 @@ const RegisterPersonal = lazy(() => import('./pages/Billing/RegisterPersonal'));
 const PersonalBilling = lazy(() => import('./pages/Billing/PersonalBilling'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Students = lazy(() => import('./pages/Students'));
+const Finance = lazy(() => import('./pages/Finance'));
 const Exercises = lazy(() => import('./pages/Exercises'));
 const Trainings = lazy(() => import('./pages/Trainings'));
 const StudentWorkouts = lazy(() => import('./pages/StudentWorkouts'));
@@ -43,6 +44,7 @@ export default function App() {
         <Route path="/admin/exercises" element={<ProtectedRoute allowedType="ADMIN" element={<AdminExercises />} />} />
         <Route path="/" element={<ProtectedRoute allowedType="PERSONAL" element={<Dashboard />} />} />
         <Route path="/students" element={<ProtectedRoute allowedType="PERSONAL" element={<Students />} />} />
+        <Route path="/financeiro" element={<ProtectedRoute allowedType="PERSONAL" element={<Finance />} />} />
         <Route path="/exercises" element={<ProtectedRoute allowedType="PERSONAL" element={<Exercises />} />} />
         <Route path="/trainings" element={<ProtectedRoute allowedType="PERSONAL" element={<Trainings />} />} />
         <Route path="/trainings/:trainingId/run" element={<ProtectedRoute allowedType="PERSONAL" element={<StudentWorkoutDetails mode="PERSONAL" />} />} />

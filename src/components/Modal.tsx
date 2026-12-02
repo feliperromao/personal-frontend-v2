@@ -9,11 +9,12 @@ interface ModalProps {
   handleClose: () => void;
   handleSubmit: () => void;
   submitting?: boolean;
+  submitDisabled?: boolean;
   submitLabel?: string;
   submitIcon?: React.ReactNode;
 }
 
-const Modal: React.FC<ModalProps> = ({ title, open, children, handleClose, handleSubmit, submitting = false, submitLabel = 'Salvar', submitIcon = <Save /> }) => {
+const Modal: React.FC<ModalProps> = ({ title, open, children, handleClose, handleSubmit, submitting = false, submitDisabled = false, submitLabel = 'Salvar', submitIcon = <Save /> }) => {
   const isMobile = useMediaQuery('(max-width:600px)');
   const titleId = React.useId();
   return (
@@ -35,7 +36,7 @@ const Modal: React.FC<ModalProps> = ({ title, open, children, handleClose, handl
       <DialogContent sx={{ paddingTop: '20px!important' }}>{children}</DialogContent>
       <DialogActions sx={{ position: 'sticky', bottom: 0, bgcolor: 'background.paper', borderTop: 1, borderColor: 'divider', p: 2, pb: 'calc(16px + env(safe-area-inset-bottom))' }}>
         <Button type="button" startIcon={<Close />} onClick={handleClose} disabled={submitting}>Cancelar</Button>
-        <Button startIcon={submitIcon} variant="contained" type="submit" disabled={submitting}>{submitting ? 'Salvando…' : submitLabel}</Button>
+        <Button startIcon={submitIcon} variant="contained" type="submit" disabled={submitting || submitDisabled}>{submitting ? 'Salvando…' : submitLabel}</Button>
       </DialogActions>
     </Dialog>
   )

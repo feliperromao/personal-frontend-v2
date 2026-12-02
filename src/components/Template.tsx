@@ -35,6 +35,7 @@ import {
   PersonOutline,
   AdminPanelSettingsOutlined,
   CreditCardOutlined,
+  AccountBalanceWalletOutlined,
   QueryStatsOutlined,
   SportsGymnasticsOutlined,
 } from '@mui/icons-material';
@@ -61,6 +62,7 @@ const personalItems = [
   { label: 'Exercícios', mobileLabel: 'Exercícios', path: '/exercises', icon: <FitnessCenterOutlined /> },
   { label: 'Treinos', mobileLabel: 'Treinos', path: '/trainings', icon: <SportsGymnasticsOutlined /> },
   { label: 'Relatórios', mobileLabel: 'Evolução', path: '/reports/evolution', icon: <QueryStatsOutlined /> },
+  { label: 'Financeiro', mobileLabel: 'Financeiro', path: '/financeiro', icon: <AccountBalanceWalletOutlined /> },
 ];
 
 const studentItems = [
@@ -165,6 +167,7 @@ export default function Template({ children, pageName, type, fullBleed = false }
                 key={item.path}
                 component={Link}
                 to={item.path}
+                aria-current={pathIsActive(location.pathname, item.path) ? 'page' : undefined}
                 selected={pathIsActive(location.pathname, item.path)}
                 sx={{
                   minHeight: 48, borderRadius: 1.5, color: '#FFFFFF',
@@ -258,7 +261,12 @@ export default function Template({ children, pageName, type, fullBleed = false }
                 to={item.path}
                 aria-current={active ? 'page' : undefined}
                 color={active ? 'primary' : 'inherit'}
-                sx={{ minWidth: 0, minHeight: 76, borderRadius: 0, flexDirection: 'column', gap: 0.25, fontSize: navItems.length >= 5 ? 13 : 16, fontWeight: 800, lineHeight: 1.1, px: 0.5, color: active ? 'primary.main' : 'text.secondary' }}
+                sx={{
+                  minWidth: 0, minHeight: 76, borderRadius: 0, flexDirection: 'column', gap: 0.25,
+                  fontSize: navItems.length >= 5 ? 13 : 16, fontWeight: 800, lineHeight: 1.1, px: 0.5,
+                  color: active ? 'primary.main' : 'text.secondary',
+                  ...(navItems.length > 5 && { '@media (max-width: 359px)': { fontSize: 12, px: 0 } }),
+                }}
               >
                 {item.icon}
                 <span>{item.mobileLabel}</span>
