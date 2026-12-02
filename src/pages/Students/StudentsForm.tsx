@@ -9,11 +9,29 @@ import { User } from '../../domain/types';
 interface StudentsFormProps {
   user?: User | null;
   isOpen: boolean;
-  onSubmit: (user: User) => Promise<void> | void;
+  onSubmit: (values: StudentFormValues) => Promise<void> | void;
   handleClose: () => void;
 }
 
-const emptyUser: User = {
+const studentSchema = (editing: boolean) => yup.object({
+  name: yup.string().trim().min(5, 'Informe pelo menos 5 caracteres.').required('Informe o nome.'),
+  email: yup.string().email('Informe um e-mail válido.').required('Informe o e-mail.'),
+  password: yup.string().test('password-required', 'Informe uma senha.', (value) => editing || Boolean(value)).test('password-size', 'A senha deve ter pelo menos 8 caracteres.', (value) => !value || value.length >= 8).default(''),
+  confirm_password: yup.string()
+    .test('confirmation-required', 'Repita a senha.', (value, { parent }) => Boolean(value) || (editing && !parent.password))
+    .test('confirmation-match', 'As senhas não coincidem.', (value, { parent }) => !value || value === parent.password)
+    .default(''),
+  phone: yup.string().required('Informe o celular.'),
+  birthdate: yup.string().required('Informe a data de nascimento.'),
+  weight: yup.number().typeError('Informe um número.').min(1, 'Informe um peso válido.').required(),
+  height: yup.number().typeError('Informe um número.').min(1, 'Informe uma altura válida.').required(),
+  monthly_value_brl: yup.number().typeError('Informe um número.').min(0, 'O valor não pode ser negativo.').required(),
+  blocked: yup.boolean().required(),
+}).stripUnknown();
+
+export type StudentFormValues = yup.InferType<ReturnType<typeof studentSchema>>;
+
+const emptyUser: StudentFormValues = {
   name: '', email: '', password: '', confirm_password: '', phone: '', birthdate: '',
   weight: 0, height: 0, monthly_value_brl: 0, blocked: false,
 };
@@ -21,21 +39,8 @@ const emptyUser: User = {
 export default function StudentsForm({ user, isOpen, onSubmit, handleClose }: StudentsFormProps) {
   const editing = Boolean(user?.id);
   const [submitError, setSubmitError] = useState('');
-  const schema = useMemo(() => yup.object({
-    id: yup.string().optional(),
-    type: yup.mixed<'PERSONAL' | 'STUDENT'>().optional(),
-    name: yup.string().trim().min(5, 'Informe pelo menos 5 caracteres.').required('Informe o nome.'),
-    email: yup.string().email('Informe um e-mail válido.').required('Informe o e-mail.'),
-    password: yup.string().test('password-required', 'Informe uma senha.', (value) => editing || Boolean(value)).test('password-size', 'A senha deve ter pelo menos 8 caracteres.', (value) => !value || value.length >= 8).default(''),
-    confirm_password: yup.string().test('confirmation-required', 'Repita a senha.', (value) => editing || Boolean(value)).oneOf([yup.ref('password'), ''], 'As senhas não coincidem.').default(''),
-    phone: yup.string().required('Informe o celular.'),
-    birthdate: yup.string().required('Informe a data de nascimento.'),
-    weight: yup.number().typeError('Informe um número.').min(1, 'Informe um peso válido.').required(),
-    height: yup.number().typeError('Informe um número.').min(1, 'Informe uma altura válida.').required(),
-    monthly_value_brl: yup.number().typeError('Informe um número.').min(0, 'O valor não pode ser negativo.').required(),
-    blocked: yup.boolean().required(),
-  }), [editing]);
-  const { control, handleSubmit, reset, formState: { errors, isSubmitting, isDirty } } = useForm<User>({ resolver: yupResolver(schema) as never, defaultValues: emptyUser, shouldFocusError: true });
+  const schema = useMemo(() => studentSchema(editing), [editing]);
+  const { control, handleSubmit, reset, formState: { errors, isSubmitting, isDirty } } = useForm<StudentFormValues>({ resolver: yupResolver(schema), defaultValues: emptyUser, shouldFocusError: true });
 
   useEffect(() => {
     if (isOpen) {
@@ -55,7 +60,7 @@ export default function StudentsForm({ user, isOpen, onSubmit, handleClose }: St
     catch { setSubmitError('Revise os campos e tente novamente. Seus dados permanecem no formulário.'); }
   });
 
-  const field = (name: keyof User, label: string, options: { type?: string; required?: boolean } = {}) => (
+  const field = (name: keyof StudentFormValues, label: string, options: { type?: string; required?: boolean } = {}) => (
     <Controller name={name} control={control} render={({ field: input }) => (
       <TextField
         {...input}

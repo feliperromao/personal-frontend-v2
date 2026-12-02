@@ -13,7 +13,7 @@ import { tokens } from '../../theme';
 import api from '../@shared/api';
 import { paginationModel } from '../@shared/pagination';
 import ShowTrainings from './ShowTrainings';
-import UserForm from './StudentsForm';
+import UserForm, { type StudentFormValues } from './StudentsForm';
 import { handleOpenNotification, SNACKBAR_TYPES } from '../../components/MySnackbar';
 
 const URL = '/students';
@@ -49,11 +49,15 @@ export default function Students() {
     setFormOpen(true);
   };
 
-  const submit = async (user: User) => {
-    const payload = { ...user, weight: Number(user.weight), height: Number(user.height), monthly_value_brl: Number(user.monthly_value_brl), blocked: user.blocked || false };
+  const submit = async (values: StudentFormValues) => {
     try {
-      if (editing?.id) await api.put(`${URL}/${editing.id}`, payload);
-      else await api.post(URL, payload);
+      if (editing?.id) {
+        const { password, confirm_password, ...profile } = values;
+        const payload = password ? { ...profile, password, confirm_password } : profile;
+        await api.put(`${URL}/${editing.id}`, payload);
+      } else {
+        await api.post(URL, values);
+      }
       handleOpenNotification(editing ? 'Aluno atualizado com sucesso.' : 'Aluno cadastrado com sucesso.', SNACKBAR_TYPES.success);
       setFormOpen(false); setEditing(undefined); await fetchUsers();
     } catch (requestError: any) {
