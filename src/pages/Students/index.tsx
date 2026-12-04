@@ -7,6 +7,7 @@ import FloatingButton from '../../components/FloatingButton';
 import SearchInput from '../../components/forms/SearchInput';
 import ItemsMenu from '../../components/table/ItemsMenu';
 import Template from '../../components/Template';
+import type { AnamnesisAnswers } from '../../domain/studentAnamnesis';
 import { User } from '../../domain/types';
 import get_erros_message from '../../erros/get_erros_message';
 import { tokens } from '../../theme';
@@ -49,14 +50,14 @@ export default function Students() {
     setFormOpen(true);
   };
 
-  const submit = async (values: StudentFormValues) => {
+  const submit = async (values: StudentFormValues, anamnesis?: AnamnesisAnswers) => {
     try {
       if (editing?.id) {
         const { password, confirm_password, ...profile } = values;
         const payload = password ? { ...profile, password, confirm_password } : profile;
         await api.put(`${URL}/${editing.id}`, payload);
       } else {
-        await api.post(URL, values);
+        await api.post(URL, { ...values, ...(anamnesis && { anamnesis }) });
       }
       handleOpenNotification(editing ? 'Aluno atualizado com sucesso.' : 'Aluno cadastrado com sucesso.', SNACKBAR_TYPES.success);
       setFormOpen(false); setEditing(undefined); await fetchUsers();

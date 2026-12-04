@@ -12,9 +12,10 @@ interface ModalProps {
   submitDisabled?: boolean;
   submitLabel?: string;
   submitIcon?: React.ReactNode;
+  maxWidth?: 'sm' | 'md';
 }
 
-const Modal: React.FC<ModalProps> = ({ title, open, children, handleClose, handleSubmit, submitting = false, submitDisabled = false, submitLabel = 'Salvar', submitIcon = <Save /> }) => {
+const Modal: React.FC<ModalProps> = ({ title, open, children, handleClose, handleSubmit, submitting = false, submitDisabled = false, submitLabel = 'Salvar', submitIcon = <Save />, maxWidth }) => {
   const isMobile = useMediaQuery('(max-width:600px)');
   const titleId = React.useId();
   return (
@@ -23,6 +24,8 @@ const Modal: React.FC<ModalProps> = ({ title, open, children, handleClose, handl
       aria-labelledby={titleId}
       onClose={(_, reason) => { if (!submitting && reason !== 'backdropClick') handleClose(); }}
       fullScreen={isMobile}
+      maxWidth={maxWidth}
+      fullWidth={Boolean(maxWidth)}
       PaperProps={{
         component: 'form',
         onSubmit: (event: React.FormEvent<HTMLFormElement>) => {

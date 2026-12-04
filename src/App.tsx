@@ -14,6 +14,7 @@ const Finance = lazy(() => import('./pages/Finance'));
 const Exercises = lazy(() => import('./pages/Exercises'));
 const Trainings = lazy(() => import('./pages/Trainings'));
 const StudentWorkouts = lazy(() => import('./pages/StudentWorkouts'));
+const StudentAnamnesis = lazy(() => import('./pages/StudentAnamnesis'));
 const StudentWorkoutDetails = lazy(() => import('./pages/StudentWorkouts/StudentWorkoutDetails'));
 const ActiveExercise = lazy(() => import('./pages/StudentWorkouts/ActiveExercise'));
 const Profile = lazy(() => import('./pages/Profile'));
@@ -57,6 +58,7 @@ export default function App() {
             <Route path="/my-workouts/:trainingId" element={<ProtectedRoute allowedType="STUDENT" element={<StudentWorkoutDetails mode="STUDENT" />} />} />
             <Route path="/my-workouts/:trainingId/exercises/:exerciseId" element={<ProtectedRoute allowedType="STUDENT" element={<ActiveExercise mode="STUDENT" />} />} />
             <Route path="/my-evolution" element={<ProtectedRoute allowedType="STUDENT" element={<EvolutionReport mode="STUDENT" />} />} />
+            <Route path="/my-anamnesis" element={<ProtectedRoute allowedType="STUDENT" element={<StudentAnamnesis />} />} />
             <Route path="/profile" element={<ProtectedRoute allowedType="ALL" element={<Profile />} />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

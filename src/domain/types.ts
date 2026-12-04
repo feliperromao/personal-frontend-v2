@@ -13,6 +13,7 @@ export interface User {
   monthly_value_brl: number;
   blocked: boolean;
   show_workout_timer?: boolean;
+  show_anamnesis?: boolean;
   subscription_id?: string | null;
   pending_subscription_id?: string | null;
   subscription_trial?: PlanTrial | null;

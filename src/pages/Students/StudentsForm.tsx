@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import { yupResolver } from '@hookform/resolvers/yup';
-import { Alert, FormControlLabel, Grid, Switch, TextField } from '@mui/material';
+import { AssignmentOutlined } from '@mui/icons-material';
+import { Alert, Button, FormControlLabel, Grid, Stack, Switch, TextField, Typography } from '@mui/material';
 import { Controller, useForm } from 'react-hook-form';
 import * as yup from 'yup';
 import Modal from '../../components/Modal';
+import type { AnamnesisAnswers } from '../../domain/studentAnamnesis';
 import { User } from '../../domain/types';
+import AnamnesisDialog from './AnamnesisDialog';
 
 interface StudentsFormProps {
   user?: User | null;
   isOpen: boolean;
-  onSubmit: (values: StudentFormValues) => Promise<void> | void;
+  onSubmit: (values: StudentFormValues, anamnesis?: AnamnesisAnswers) => Promise<void> | void;
   handleClose: () => void;
 }
 
@@ -28,39 +31,47 @@ const studentSchema = (editing: boolean) => yup.object({
   monthly_value_brl: yup.number().typeError('Informe um número.').min(0, 'O valor não pode ser negativo.').required(),
   blocked: yup.boolean().required(),
   show_workout_timer: yup.boolean().required(),
+  show_anamnesis: yup.boolean().required(),
 }).stripUnknown();
 
 export type StudentFormValues = yup.InferType<ReturnType<typeof studentSchema>>;
 
 const emptyUser: StudentFormValues = {
   name: '', email: '', password: '', confirm_password: '', phone: '', birthdate: '',
-  weight: 0, height: 0, monthly_value_brl: 0, blocked: false, show_workout_timer: false,
+  weight: 0, height: 0, monthly_value_brl: 0, blocked: false, show_workout_timer: false, show_anamnesis: false,
 };
 
 export default function StudentsForm({ user, isOpen, onSubmit, handleClose }: StudentsFormProps) {
   const editing = Boolean(user?.id);
   const [submitError, setSubmitError] = useState('');
+  const [anamnesisOpen, setAnamnesisOpen] = useState(false);
+  const [anamnesisDraft, setAnamnesisDraft] = useState<AnamnesisAnswers>();
+  const [anamnesisSaved, setAnamnesisSaved] = useState(false);
   const schema = useMemo(() => studentSchema(editing), [editing]);
-  const { control, handleSubmit, reset, formState: { errors, isSubmitting, isDirty } } = useForm<StudentFormValues>({ resolver: yupResolver(schema), defaultValues: emptyUser, shouldFocusError: true });
+  const { control, getValues, handleSubmit, reset, formState: { errors, isSubmitting, isDirty } } = useForm<StudentFormValues>({ resolver: yupResolver(schema), defaultValues: emptyUser, shouldFocusError: true });
 
   useEffect(() => {
+    setAnamnesisOpen(false);
+    setAnamnesisDraft(undefined);
+    setAnamnesisSaved(false);
     if (isOpen) {
       reset(user ? {
         ...emptyUser, ...user, password: '', confirm_password: '',
         show_workout_timer: user.show_workout_timer === true,
+        show_anamnesis: user.show_anamnesis === true,
       } : emptyUser);
       setSubmitError('');
     }
   }, [isOpen, reset, user]);
 
   const close = () => {
-    if (isDirty && !window.confirm('Descartar as alterações deste aluno?')) return;
+    if ((isDirty || anamnesisDraft) && !window.confirm('Descartar as alterações deste aluno?')) return;
     handleClose();
   };
 
   const submit = handleSubmit(async (values) => {
     setSubmitError('');
-    try { await onSubmit(values); }
+    try { await onSubmit(values, anamnesisDraft); }
     catch { setSubmitError('Revise os campos e tente novamente. Seus dados permanecem no formulário.'); }
   });
 
@@ -80,7 +91,7 @@ export default function StudentsForm({ user, isOpen, onSubmit, handleClose }: St
     )} />
   );
 
-  return (
+  return (<>
     <Modal open={isOpen} title={editing ? 'Editar aluno' : 'Cadastrar aluno'} handleClose={close} handleSubmit={submit} submitting={isSubmitting}>
       <Grid container spacing={2} sx={{ pt: 0.5 }}>
         {submitError && <Grid item xs={12}><Alert severity="error">{submitError}</Alert></Grid>}
@@ -106,7 +117,43 @@ export default function StudentsForm({ user, isOpen, onSubmit, handleClose }: St
             />
           )} />
         </Grid>
+        <Grid item xs={12}>
+          <Stack spacing={1} useFlexGap sx={{ pt: 2, borderTop: 1, borderColor: 'divider', alignItems: 'flex-start' }}>
+            <Button
+              type="button"
+              variant="outlined"
+              startIcon={<AssignmentOutlined />}
+              disabled={isSubmitting}
+              onClick={() => setAnamnesisOpen(true)}
+            >
+              {editing || anamnesisDraft ? 'Abrir anamnese' : 'Preencher anamnese'}
+            </Button>
+            {anamnesisDraft && <Typography role="status" variant="body2" color="text.secondary">A ficha será salva com o cadastro.</Typography>}
+            {anamnesisSaved && <Typography role="status" variant="body2" color="success.main">Anamnese salva.</Typography>}
+            <Controller name="show_anamnesis" control={control} render={({ field: input }) => (
+              <FormControlLabel
+                control={<Switch checked={input.value} onChange={(_, checked) => input.onChange(checked)} />}
+                label="Liberar anamnese para o aluno"
+                disabled={isSubmitting}
+                sx={{ display: 'flex', width: 'fit-content', minHeight: 44 }}
+              />
+            )} />
+          </Stack>
+        </Grid>
       </Grid>
     </Modal>
-  );
+    {isOpen && anamnesisOpen && (
+      <AnamnesisDialog
+        studentId={user?.id}
+        studentName={getValues('name').trim()}
+        draft={anamnesisDraft}
+        onClose={() => setAnamnesisOpen(false)}
+        onSave={(answers) => {
+          if (editing) setAnamnesisSaved(true);
+          else setAnamnesisDraft(answers);
+          setAnamnesisOpen(false);
+        }}
+      />
+    )}
+  </>);
 }
