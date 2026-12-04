@@ -12,7 +12,16 @@ test('personal e aluno podem definir uma nova senha no perfil', async ({ page },
   await page.route('**/auth/recaptcha', (route) => route.fulfill({ json: { siteKey: 'recaptcha-e2e-key' } }));
   await page.route('https://www.google.com/recaptcha/api.js?render=recaptcha-e2e-key', (route) => route.fulfill({
     contentType: 'application/javascript',
-    body: 'window.grecaptcha = { ready: (callback) => callback(), execute: async (_key, { action }) => `token-${action}` };',
+    // Google's execute returns a promise-like object without finally.
+    body: `
+      const withoutFinally = (promise) => ({
+        then: (resolve, reject) => withoutFinally(promise.then(resolve, reject)),
+      });
+      window.grecaptcha = {
+        ready: (callback) => callback(),
+        execute: (_key, { action }) => withoutFinally(Promise.resolve('token-' + action)),
+      };
+    `,
   }));
   await page.route('**/auth/change-password', (route) => {
     expect(route.request().postDataJSON().recaptcha_token).toBe('token-change_password');

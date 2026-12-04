@@ -6,17 +6,17 @@ type RecaptchaAction = 'login' | 'register_personal' | 'change_password';
 
 interface RecaptchaApi {
   ready(callback: () => void): void;
-  execute(siteKey: string, options: { action: RecaptchaAction }): Promise<string>;
+  execute(siteKey: string, options: { action: RecaptchaAction }): PromiseLike<string>;
 }
 
 let pendingConfig: Promise<{ siteKey: string; recaptcha: RecaptchaApi }> | undefined;
 
 class RecaptchaUnavailableError extends Error {}
 
-function withTimeout<T>(operation: Promise<T>): Promise<T> {
+function withTimeout<T>(operation: PromiseLike<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     const timer = window.setTimeout(() => reject(new RecaptchaUnavailableError()), 10_000);
-    operation.then(resolve, reject).finally(() => window.clearTimeout(timer));
+    Promise.resolve(operation).then(resolve, reject).finally(() => window.clearTimeout(timer));
   });
 }
 
