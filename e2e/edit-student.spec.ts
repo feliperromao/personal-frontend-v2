@@ -157,3 +157,89 @@ test('edita a ficha separadamente e revoga o acesso pelo cadastro', async ({ pag
   expect(request.postDataJSON()).toMatchObject({ show_anamnesis: false });
   expect(request.postDataJSON()).not.toHaveProperty('anamnesis');
 });
+
+test('guarda a primeira medida junto com o cadastro', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-19T12:00:00-03:00'));
+  await page.route(studentsUrl, (route) => route.fulfill({ status: 201, json: { data: student } }));
+  await page.goto('/students');
+  await page.getByRole('button', { name: 'Adicionar' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Cadastrar aluno' });
+  const access = dialog.getByLabel('Liberar medidas para o aluno');
+  await expect(access).not.toBeChecked();
+  await dialog.getByRole('button', { name: 'Medidas corporais' }).click();
+  const measurements = page.getByRole('dialog', { name: 'Medidas corporais' });
+  const saveDraft = measurements.getByRole('button', { name: 'Guardar no cadastro' });
+  await expect(measurements.getByPlaceholder('DD/MM/AAAA')).toHaveValue('19/11/2026');
+  await saveDraft.click();
+  await expect(measurements.getByRole('alert')).toHaveText('Preencha pelo menos uma medida.');
+  await measurements.getByLabel('Cintura (cm)', { exact: true }).fill('78,25');
+  await saveDraft.click();
+  await expect(dialog.getByText('O registro será salvo com o cadastro.')).toBeVisible();
+
+  await dialog.getByLabel('Nome').fill(profile.name);
+  await dialog.getByLabel('E-mail').fill(profile.email);
+  await dialog.getByLabel(/^Senha/).fill('senha-inicial-segura');
+  await dialog.getByLabel('Repetir senha').fill('senha-inicial-segura');
+  await dialog.getByLabel('Celular').fill(profile.phone);
+  await dialog.getByLabel('Data de nascimento').fill(profile.birthdate);
+  await dialog.getByLabel('Peso (kg)').fill(String(profile.weight));
+  await dialog.getByLabel('Altura (cm)').fill(String(profile.height));
+  await access.check();
+  const [request] = await Promise.all([
+    page.waitForRequest(studentsUrl),
+    dialog.getByRole('button', { name: 'Salvar' }).click(),
+  ]);
+  expect(request.postDataJSON()).toMatchObject({
+    show_measurements: true,
+    initial_measurement: { measured_on: '2026-11-19', waist_cm: 78.25 },
+  });
+  await expect(dialog).toBeHidden();
+});
+
+test('adiciona e corrige um registro sem sobrescrever a medição anterior', async ({ page, isMobile }) => {
+  await page.clock.setFixedTime(new Date('2026-11-19T12:00:00-03:00'));
+  const historyUrl = `${studentUrl}/measurements`;
+  await page.route(historyUrl, (route) => route.fulfill({
+    json: { data: [{ id: 'prior', measured_on: '2026-10-18', weight_kg: 63.5 }] },
+  }));
+  await page.route(`${historyUrl}/*`, (route) => route.fulfill({
+    json: { data: { id: new URL(route.request().url()).pathname.split('/').pop(), ...route.request().postDataJSON() } },
+  }));
+  const dialog = await openEditDialog(page, isMobile);
+  await dialog.getByRole('button', { name: 'Medidas corporais' }).click();
+  const measurements = page.getByRole('dialog', { name: 'Medidas corporais' });
+  await expect(measurements.getByText('63,5 kg', { exact: true })).toBeVisible();
+  await measurements.getByRole('button', { name: 'Novo registro' }).click();
+  const dateField = measurements.getByPlaceholder('DD/MM/AAAA');
+  await expect(dateField).toHaveValue('19/11/2026');
+  await measurements.getByLabel('Peso (kg)').fill('62,25');
+  const [created] = await Promise.all([
+    page.waitForRequest(`${historyUrl}/*`),
+    measurements.getByRole('button', { name: 'Salvar registro' }).click(),
+  ]);
+  expect(created.method()).toBe('PUT');
+  await expect(measurements.getByText('62,25 kg', { exact: true })).toBeVisible();
+  await expect(measurements.getByText('63,5 kg', { exact: true })).toBeVisible();
+  const weightButton = measurements.getByRole('button', { name: 'Evolução do peso', exact: true });
+  await expect(weightButton).toHaveAttribute('aria-expanded', 'false');
+  await weightButton.click();
+  const chart = measurements.getByRole('region', { name: 'Evolução do peso' });
+  await expect(chart.getByTestId('measurement-series-weight_kg').locator('circle')).toHaveCount(2);
+
+  await measurements.getByRole('button', { name: 'Editar registro de 19 de novembro de 2026' }).click();
+  await expect(measurements.getByLabel('Peso (kg)')).toHaveValue('62,25');
+  if (isMobile) await dateField.click();
+  else await measurements.getByRole('button', { name: /^Escolha uma data/ }).click();
+  await page.getByRole('gridcell', { name: '20', exact: true }).click();
+  if (isMobile) await page.getByRole('button', { name: 'OK', exact: true }).click();
+  await expect(dateField).toHaveValue('20/11/2026');
+  await measurements.getByLabel('Peso (kg)').fill('62,5');
+  const [corrected] = await Promise.all([
+    page.waitForRequest(created.url()),
+    measurements.getByRole('button', { name: 'Salvar registro' }).click(),
+  ]);
+  expect(corrected.postDataJSON()).toEqual({ measured_on: '2026-11-20', weight_kg: 62.5 });
+  await expect(measurements.getByText('62,5 kg', { exact: true })).toBeVisible();
+  await expect(measurements.getByText('62,25 kg')).toHaveCount(0);
+  await expect(measurements.getByRole('listitem')).toHaveCount(2);
+});

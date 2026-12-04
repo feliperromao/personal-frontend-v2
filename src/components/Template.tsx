@@ -39,6 +39,7 @@ import {
   AccountBalanceWalletOutlined,
   QueryStatsOutlined,
   SportsGymnasticsOutlined,
+  StraightenOutlined,
 } from '@mui/icons-material';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useGlobalState } from '../GlobalState';
@@ -55,6 +56,7 @@ interface PageTemplateProps {
   type?: UserRole;
   fullBleed?: boolean;
   studentAnamnesisAccess?: boolean;
+  studentMeasurementsAccess?: boolean;
 }
 
 const drawerWidth = 264;
@@ -75,6 +77,7 @@ const studentItems = [
 
 const studentProfileItem = { label: 'Perfil', mobileLabel: 'Perfil', path: '/profile', icon: <PersonOutline /> };
 const anamnesisItem = { label: 'Anamnese', mobileLabel: 'Anamnese', path: '/my-anamnesis', icon: <AssignmentOutlined /> };
+const measurementsItem = { label: 'Medidas', mobileLabel: 'Medidas', path: '/my-measurements', icon: <StraightenOutlined /> };
 
 const adminItems = [
   { label: 'Personals', mobileLabel: 'Personals', path: '/admin/personals', icon: <AdminPanelSettingsOutlined /> },
@@ -87,32 +90,14 @@ function pathIsActive(current: string, target: string) {
   return current === target || current.startsWith(`${target}/`);
 }
 
-export default function Template({ children, pageName, type, fullBleed = false, studentAnamnesisAccess }: PageTemplateProps) {
-  const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
-  const location = useLocation();
-  const navigate = useNavigate();
-  const { loading } = useGlobalState();
-  const { online, canInstall, isIOS, isStandalone, dismissed, promptInstall, dismissInstall } = usePwa();
-  const [accountAnchor, setAccountAnchor] = useState<HTMLElement | null>(null);
-  const [installOpen, setInstallOpen] = useState(false);
-  const [showAnamnesis, setShowAnamnesis] = useState(false);
-  const user = useMemo(() => {
-    try { return JSON.parse(localStorage.getItem('user') || '{}') as { name?: string; email?: string; type?: UserRole }; }
-    catch { return {}; }
-  }, []);
-  const role = type || user.type || 'PERSONAL';
-  const studentNavigation = [
-    ...studentItems,
-    ...((studentAnamnesisAccess ?? showAnamnesis) ? [anamnesisItem] : []),
-    studentProfileItem,
-  ];
-  const navItems = role === 'ADMIN' ? adminItems : role === 'STUDENT' ? studentNavigation : personalItems;
-  const activeWorkoutHeader = isMobile && location.pathname.includes('/exercises/');
+type StudentResource = 'anamnesis' | 'measurements';
+
+function useStudentAccess(resource: StudentResource, enabled: boolean, pathname: string) {
+  const [allowed, setAllowed] = useState(false);
 
   useEffect(() => {
-    if (role !== 'STUDENT' || studentAnamnesisAccess !== undefined || !online) {
-      setShowAnamnesis(false);
+    if (!enabled) {
+      setAllowed(false);
       return;
     }
 
@@ -121,13 +106,13 @@ export default function Template({ children, pageName, type, fullBleed = false, 
       controller?.abort();
       const request = new AbortController();
       controller = request;
-      api.get<{ show_anamnesis: boolean }>('/students/me/anamnesis/access', {
+      api.get<Partial<Record<`show_${StudentResource}`, boolean>>>(`/students/me/${resource}/access`, {
         signal: request.signal,
         validateStatus: (status) => status === 200 || status === 401 || status === 403,
       }).then(({ data, status }) => {
-        if (!request.signal.aborted) setShowAnamnesis(status === 200 && data.show_anamnesis === true);
+        if (!request.signal.aborted) setAllowed(status === 200 && data?.[`show_${resource}`] === true);
       }).catch(() => {
-        if (!request.signal.aborted) setShowAnamnesis(false);
+        if (!request.signal.aborted) setAllowed(false);
       });
     };
 
@@ -137,7 +122,36 @@ export default function Template({ children, pageName, type, fullBleed = false, 
       controller?.abort();
       window.removeEventListener('focus', refresh);
     };
-  }, [role, location.pathname, online, studentAnamnesisAccess]);
+  }, [enabled, pathname, resource]);
+
+  return enabled && allowed;
+}
+
+export default function Template({ children, pageName, type, fullBleed = false, studentAnamnesisAccess, studentMeasurementsAccess }: PageTemplateProps) {
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { loading } = useGlobalState();
+  const { online, canInstall, isIOS, isStandalone, dismissed, promptInstall, dismissInstall } = usePwa();
+  const [accountAnchor, setAccountAnchor] = useState<HTMLElement | null>(null);
+  const [installOpen, setInstallOpen] = useState(false);
+  const user = useMemo(() => {
+    try { return JSON.parse(localStorage.getItem('user') || '{}') as { name?: string; email?: string; type?: UserRole }; }
+    catch { return {}; }
+  }, []);
+  const role = type || user.type || 'PERSONAL';
+  const checkStudentAccess = role === 'STUDENT' && online;
+  const showAnamnesis = useStudentAccess('anamnesis', checkStudentAccess && studentAnamnesisAccess === undefined, location.pathname);
+  const showMeasurements = useStudentAccess('measurements', checkStudentAccess && studentMeasurementsAccess === undefined, location.pathname);
+  const studentNavigation = [
+    ...studentItems,
+    ...((studentAnamnesisAccess ?? showAnamnesis) ? [anamnesisItem] : []),
+    ...((studentMeasurementsAccess ?? showMeasurements) ? [measurementsItem] : []),
+    studentProfileItem,
+  ];
+  const navItems = role === 'ADMIN' ? adminItems : role === 'STUDENT' ? studentNavigation : personalItems;
+  const activeWorkoutHeader = isMobile && location.pathname.includes('/exercises/');
 
   useEffect(() => {
     const pending = localStorage.getItem('install-prompt-pending') === '1';

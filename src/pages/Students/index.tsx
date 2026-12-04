@@ -7,14 +7,13 @@ import FloatingButton from '../../components/FloatingButton';
 import SearchInput from '../../components/forms/SearchInput';
 import ItemsMenu from '../../components/table/ItemsMenu';
 import Template from '../../components/Template';
-import type { AnamnesisAnswers } from '../../domain/studentAnamnesis';
 import { User } from '../../domain/types';
 import get_erros_message from '../../erros/get_erros_message';
 import { tokens } from '../../theme';
 import api from '../@shared/api';
 import { paginationModel } from '../@shared/pagination';
 import ShowTrainings from './ShowTrainings';
-import UserForm, { type StudentFormValues } from './StudentsForm';
+import UserForm, { type StudentFormDrafts, type StudentFormValues } from './StudentsForm';
 import { handleOpenNotification, SNACKBAR_TYPES } from '../../components/MySnackbar';
 
 const URL = '/students';
@@ -50,14 +49,21 @@ export default function Students() {
     setFormOpen(true);
   };
 
-  const submit = async (values: StudentFormValues, anamnesis?: AnamnesisAnswers) => {
+  const submit = async (values: StudentFormValues, { anamnesis, initialMeasurement }: StudentFormDrafts) => {
     try {
+      const { show_measurements, ...studentValues } = values;
+      const visibility = show_measurements !== (editing?.show_measurements === true) ? { show_measurements } : {};
       if (editing?.id) {
-        const { password, confirm_password, ...profile } = values;
-        const payload = password ? { ...profile, password, confirm_password } : profile;
+        const { password, confirm_password, ...profile } = studentValues;
+        const payload = { ...profile, ...visibility, ...(password && { password, confirm_password }) };
         await api.put(`${URL}/${editing.id}`, payload);
       } else {
-        await api.post(URL, { ...values, ...(anamnesis && { anamnesis }) });
+        await api.post(URL, {
+          ...studentValues,
+          ...visibility,
+          ...(anamnesis && { anamnesis }),
+          ...(initialMeasurement && { initial_measurement: initialMeasurement }),
+        });
       }
       handleOpenNotification(editing ? 'Aluno atualizado com sucesso.' : 'Aluno cadastrado com sucesso.', SNACKBAR_TYPES.success);
       setFormOpen(false); setEditing(undefined); await fetchUsers();

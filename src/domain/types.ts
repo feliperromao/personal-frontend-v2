@@ -14,6 +14,7 @@ export interface User {
   blocked: boolean;
   show_workout_timer?: boolean;
   show_anamnesis?: boolean;
+  show_measurements?: boolean;
   subscription_id?: string | null;
   pending_subscription_id?: string | null;
   subscription_trial?: PlanTrial | null;
