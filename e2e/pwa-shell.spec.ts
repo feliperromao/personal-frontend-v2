@@ -9,13 +9,17 @@ test('expõe manifesto instalável e não cria rolagem horizontal no login', asy
   expect(hasHorizontalOverflow).toBe(false);
 });
 
-test('registra o service worker no build de produção', async ({ page, context }) => {
+test('busca a página na rede e usa o cache do service worker sem conexão', async ({ page, context }) => {
   await page.goto('/login');
-  await page.waitForFunction(async () => (await navigator.serviceWorker.getRegistrations()).length > 0);
-  await page.reload({ waitUntil: 'networkidle' });
-  const registrations = await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length);
-  expect(registrations).toBeGreaterThan(0);
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  const networkNavigation = context.waitForEvent('request', (request) =>
+    request.serviceWorker() !== null && new URL(request.url()).pathname === '/login',
+  );
+  const [onlineResponse] = await Promise.all([page.reload(), networkNavigation]);
+  expect(onlineResponse?.fromServiceWorker()).toBe(true);
+
   await context.setOffline(true);
-  await page.reload();
+  const offlineResponse = await page.reload();
+  expect(offlineResponse?.fromServiceWorker()).toBe(true);
   await expect(page.getByRole('heading', { name: 'Entrar' })).toBeVisible();
 });

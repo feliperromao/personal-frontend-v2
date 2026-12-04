@@ -48,9 +48,17 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           cleanupOutdatedCaches: true,
-          navigateFallback: '/index.html',
+          navigateFallback: null,
+          directoryIndex: null,
           globPatterns: ['**/*.{js,css,html,woff2,svg,png,ico}'],
           runtimeCaching: [
+            {
+              urlPattern: ({ request, url, sameOrigin }) =>
+                sameOrigin && request.mode === 'navigate' &&
+                !/^\/assets(?:\/|$)/.test(url.pathname) && !/\.[^/]+\/?$/.test(url.pathname),
+              handler: 'NetworkOnly',
+              options: { precacheFallback: { fallbackURL: '/index.html' } },
+            },
             ...(apiOrigin
               ? [{
                   urlPattern: ({ url }: { url: URL }) => url.origin === apiOrigin,

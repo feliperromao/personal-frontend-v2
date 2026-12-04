@@ -3,6 +3,7 @@ import { Box, CircularProgress } from '@mui/material';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import ProtectedRoute from './auth/ProtectedRoute';
 import PwaLifecycle from './platform/PwaLifecycle';
+import RouteErrorBoundary from './platform/RouteErrorBoundary';
 
 const Login = lazy(() => import('./pages/Login'));
 const RegisterPersonal = lazy(() => import('./pages/Billing/RegisterPersonal'));
@@ -33,32 +34,34 @@ export default function App() {
   return (
     <>
       <PwaLifecycle />
-      <Suspense fallback={<RouteLoading />}>
-        <Routes>
-        <Route path="/login" element={<Login />} />
-        <Route path="/cadastro" element={<RegisterPersonal />} />
-        <Route path="/assinatura" element={<ProtectedRoute allowedType="PERSONAL" allowPendingPayment element={<PersonalBilling />} />} />
-        <Route path="/admin" element={<Navigate to="/admin/personals" replace />} />
-        <Route path="/admin/personals" element={<ProtectedRoute allowedType="ADMIN" element={<AdminPersonals />} />} />
-        <Route path="/admin/subscriptions" element={<ProtectedRoute allowedType="ADMIN" element={<AdminSubscriptions />} />} />
-        <Route path="/admin/exercises" element={<ProtectedRoute allowedType="ADMIN" element={<AdminExercises />} />} />
-        <Route path="/" element={<ProtectedRoute allowedType="PERSONAL" element={<Dashboard />} />} />
-        <Route path="/students" element={<ProtectedRoute allowedType="PERSONAL" element={<Students />} />} />
-        <Route path="/financeiro" element={<ProtectedRoute allowedType="PERSONAL" element={<Finance />} />} />
-        <Route path="/exercises" element={<ProtectedRoute allowedType="PERSONAL" element={<Exercises />} />} />
-        <Route path="/trainings" element={<ProtectedRoute allowedType="PERSONAL" element={<Trainings />} />} />
-        <Route path="/trainings/:trainingId/run" element={<ProtectedRoute allowedType="PERSONAL" element={<StudentWorkoutDetails mode="PERSONAL" />} />} />
-        <Route path="/trainings/:trainingId/run/exercises/:exerciseId" element={<ProtectedRoute allowedType="PERSONAL" element={<ActiveExercise mode="PERSONAL" />} />} />
-        <Route path="/reports/evolution" element={<ProtectedRoute allowedType="PERSONAL" element={<EvolutionReport mode="PERSONAL" />} />} />
-        <Route path="/calendar" element={<Navigate to="/" replace />} />
-        <Route path="/my-workouts" element={<ProtectedRoute allowedType="STUDENT" element={<StudentWorkouts />} />} />
-        <Route path="/my-workouts/:trainingId" element={<ProtectedRoute allowedType="STUDENT" element={<StudentWorkoutDetails mode="STUDENT" />} />} />
-        <Route path="/my-workouts/:trainingId/exercises/:exerciseId" element={<ProtectedRoute allowedType="STUDENT" element={<ActiveExercise mode="STUDENT" />} />} />
-        <Route path="/my-evolution" element={<ProtectedRoute allowedType="STUDENT" element={<EvolutionReport mode="STUDENT" />} />} />
-        <Route path="/profile" element={<ProtectedRoute allowedType="ALL" element={<Profile />} />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </Suspense>
+      <RouteErrorBoundary>
+        <Suspense fallback={<RouteLoading />}>
+          <Routes>
+            <Route path="/login" element={<Login />} />
+            <Route path="/cadastro" element={<RegisterPersonal />} />
+            <Route path="/assinatura" element={<ProtectedRoute allowedType="PERSONAL" allowPendingPayment element={<PersonalBilling />} />} />
+            <Route path="/admin" element={<Navigate to="/admin/personals" replace />} />
+            <Route path="/admin/personals" element={<ProtectedRoute allowedType="ADMIN" element={<AdminPersonals />} />} />
+            <Route path="/admin/subscriptions" element={<ProtectedRoute allowedType="ADMIN" element={<AdminSubscriptions />} />} />
+            <Route path="/admin/exercises" element={<ProtectedRoute allowedType="ADMIN" element={<AdminExercises />} />} />
+            <Route path="/" element={<ProtectedRoute allowedType="PERSONAL" element={<Dashboard />} />} />
+            <Route path="/students" element={<ProtectedRoute allowedType="PERSONAL" element={<Students />} />} />
+            <Route path="/financeiro" element={<ProtectedRoute allowedType="PERSONAL" element={<Finance />} />} />
+            <Route path="/exercises" element={<ProtectedRoute allowedType="PERSONAL" element={<Exercises />} />} />
+            <Route path="/trainings" element={<ProtectedRoute allowedType="PERSONAL" element={<Trainings />} />} />
+            <Route path="/trainings/:trainingId/run" element={<ProtectedRoute allowedType="PERSONAL" element={<StudentWorkoutDetails mode="PERSONAL" />} />} />
+            <Route path="/trainings/:trainingId/run/exercises/:exerciseId" element={<ProtectedRoute allowedType="PERSONAL" element={<ActiveExercise mode="PERSONAL" />} />} />
+            <Route path="/reports/evolution" element={<ProtectedRoute allowedType="PERSONAL" element={<EvolutionReport mode="PERSONAL" />} />} />
+            <Route path="/calendar" element={<Navigate to="/" replace />} />
+            <Route path="/my-workouts" element={<ProtectedRoute allowedType="STUDENT" element={<StudentWorkouts />} />} />
+            <Route path="/my-workouts/:trainingId" element={<ProtectedRoute allowedType="STUDENT" element={<StudentWorkoutDetails mode="STUDENT" />} />} />
+            <Route path="/my-workouts/:trainingId/exercises/:exerciseId" element={<ProtectedRoute allowedType="STUDENT" element={<ActiveExercise mode="STUDENT" />} />} />
+            <Route path="/my-evolution" element={<ProtectedRoute allowedType="STUDENT" element={<EvolutionReport mode="STUDENT" />} />} />
+            <Route path="/profile" element={<ProtectedRoute allowedType="ALL" element={<Profile />} />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
+      </RouteErrorBoundary>
     </>
   );
 }
