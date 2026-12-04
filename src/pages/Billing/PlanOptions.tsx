@@ -1,5 +1,6 @@
 import type { Ref } from 'react';
 import { Box, FormControl, FormControlLabel, FormHelperText, Radio, RadioGroup, Stack, Typography } from '@mui/material';
+import { subscriptionResources } from '../../domain/subscriptionPlans';
 import type { SubscriptionPlan } from '../../domain/types';
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -9,12 +10,11 @@ export function planPrice(value: number) {
 }
 
 export function planLimits(plan: SubscriptionPlan) {
-  const count = (value: number, one: string, many: string) => `${value} ${value === 1 ? one : many}`;
-  return [
-    count(plan.max_students, 'aluno', 'alunos'),
-    count(plan.max_exercises, 'exercício', 'exercícios'),
-    count(plan.max_training, 'treino', 'treinos'),
-  ].join(' · ');
+  return subscriptionResources.map(({ limit, unlimited, label, singular }) => {
+    const plural = label.toLowerCase();
+    const count = plan[limit];
+    return plan[unlimited] ? `${plural} ilimitados` : `${count} ${count === 1 ? singular : plural}`;
+  }).join(' · ');
 }
 
 interface PlanOptionsProps {

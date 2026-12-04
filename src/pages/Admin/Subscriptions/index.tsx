@@ -6,6 +6,7 @@ import DeleteDialog from '../../../components/DeleteDialog';
 import { handleOpenNotification, SNACKBAR_TYPES } from '../../../components/MySnackbar';
 import Template from '../../../components/Template';
 import ItemsMenu from '../../../components/table/ItemsMenu';
+import { subscriptionResources } from '../../../domain/subscriptionPlans';
 import { SubscriptionPlan, SubscriptionPlanInput } from '../../../domain/types';
 import get_erros_message from '../../../erros/get_erros_message';
 import { tokens } from '../../../theme';
@@ -79,11 +80,16 @@ export default function AdminSubscriptions() {
     setDeleteId(null);
   };
 
-  const columns: GridColDef[] = [
+  const columns: GridColDef<SubscriptionPlan>[] = [
     { field: 'name', headerName: 'Plano', flex: 1, minWidth: 190 },
-    { field: 'max_students', headerName: 'Alunos', width: 110, type: 'number' },
-    { field: 'max_exercises', headerName: 'Exercícios', width: 120, type: 'number' },
-    { field: 'max_training', headerName: 'Treinos', width: 110, type: 'number' },
+    ...subscriptionResources.map<GridColDef<SubscriptionPlan>>(({ limit, unlimited, label }) => ({
+      field: limit,
+      headerName: label,
+      width: 120,
+      type: 'number',
+      valueGetter: (_, plan) => plan[unlimited] ? Infinity : plan[limit],
+      valueFormatter: (value: number) => value === Infinity ? 'Sem limite' : value,
+    })),
     { field: 'price_brl', headerName: 'Valor de ativação', width: 150, type: 'number', valueFormatter: (value) => currency.format(Number(value || 0)) },
     {
       field: 'actions', type: 'actions', headerName: 'Ações', width: 90, getActions: ({ id }) => {
@@ -127,9 +133,12 @@ export default function AdminSubscriptions() {
                   </Stack>
                 </Stack>
                 <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', mt: 2, pt: 2, borderTop: `1px solid ${tokens.color.line}`, gap: 1 }}>
-                  <Box><Typography variant="h5" sx={{ fontVariantNumeric: 'tabular-nums' }}>{plan.max_students}</Typography><Typography variant="body2" color="text.secondary">alunos</Typography></Box>
-                  <Box><Typography variant="h5" sx={{ fontVariantNumeric: 'tabular-nums' }}>{plan.max_exercises}</Typography><Typography variant="body2" color="text.secondary">exercícios</Typography></Box>
-                  <Box><Typography variant="h5" sx={{ fontVariantNumeric: 'tabular-nums' }}>{plan.max_training}</Typography><Typography variant="body2" color="text.secondary">treinos</Typography></Box>
+                  {subscriptionResources.map(({ limit, unlimited, label }) => (
+                    <Box key={limit}>
+                      <Typography variant="h5" sx={{ fontVariantNumeric: 'tabular-nums' }}>{plan[unlimited] ? 'Sem limite' : plan[limit]}</Typography>
+                      <Typography variant="body2" color="text.secondary">{label.toLowerCase()}</Typography>
+                    </Box>
+                  ))}
                 </Box>
               </Paper>
             ))}

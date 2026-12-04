@@ -55,10 +55,15 @@ export interface SubscriptionPlan {
   max_students: number;
   max_exercises: number;
   max_training: number;
+  unlimited_students: boolean;
+  unlimited_exercises: boolean;
+  unlimited_training: boolean;
   price_brl: number;
 }
 
-export type SubscriptionPlanInput = Omit<SubscriptionPlan, 'id'>;
+type PlanLimit = 'max_students' | 'max_exercises' | 'max_training';
+
+export type SubscriptionPlanInput = Omit<SubscriptionPlan, 'id' | PlanLimit> & Partial<Pick<SubscriptionPlan, PlanLimit>>;
 
 export interface Exercise {
   id: string;

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { Alert, Box, FormControlLabel, Grid, MenuItem, Switch, TextField, Typography } from '@mui/material';
+import { subscriptionResources } from '../../../domain/subscriptionPlans';
 import { Controller, useForm } from 'react-hook-form';
 import * as yup from 'yup';
 import Modal from '../../../components/Modal';
@@ -132,9 +133,12 @@ export default function PersonalForm({ personal, open, onClose, onSubmit, subscr
               aria-label={`Limites do plano ${selectedPlan.name}`}
               sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1.5, py: 1.5, borderTop: 1, borderBottom: 1, borderColor: 'divider' }}
             >
-              <Box><Typography variant="h5" sx={{ fontVariantNumeric: 'tabular-nums' }}>{selectedPlan.max_students}</Typography><Typography variant="body2" color="text.secondary">alunos</Typography></Box>
-              <Box><Typography variant="h5" sx={{ fontVariantNumeric: 'tabular-nums' }}>{selectedPlan.max_exercises}</Typography><Typography variant="body2" color="text.secondary">exercícios</Typography></Box>
-              <Box><Typography variant="h5" sx={{ fontVariantNumeric: 'tabular-nums' }}>{selectedPlan.max_training}</Typography><Typography variant="body2" color="text.secondary">treinos</Typography></Box>
+              {subscriptionResources.map(({ limit, unlimited, label }) => (
+                <Box key={limit}>
+                  <Typography variant="h5" sx={{ fontVariantNumeric: 'tabular-nums' }}>{selectedPlan[unlimited] ? 'Sem limite' : selectedPlan[limit]}</Typography>
+                  <Typography variant="body2" color="text.secondary">{label.toLowerCase()}</Typography>
+                </Box>
+              ))}
             </Box>
           </Grid>
         )}
