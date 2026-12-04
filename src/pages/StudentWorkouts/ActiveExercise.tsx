@@ -10,6 +10,7 @@ import { tokens } from '../../theme';
 import api from '../@shared/api';
 import RestCountdown from './RestCountdown';
 import VideoCard from './VideoCard';
+import WorkoutElapsedTime from './WorkoutElapsedTime';
 import WorkoutExerciseNavigator from './WorkoutExerciseNavigator';
 import useRestTimer from './useRestTimer';
 import { findNextPendingExercise, getExerciseProgress, getWorkoutProgress } from './workoutProgress';
@@ -31,6 +32,7 @@ export default function ActiveExercise({ mode = 'STUDENT' }: ActiveExerciseProps
   const navigate = useNavigate();
   const { online } = usePwa();
   const [progress, setProgress] = useState<TrainingProgress | null>(null);
+  const [showWorkoutTimer, setShowWorkoutTimer] = useState(false);
   const [training, setTraining] = useState<Training | null>(null);
   const [completedSeries, setCompletedSeries] = useState(0);
   const [seriesLoads, setSeriesLoads] = useState<Record<string, string>>({});
@@ -57,7 +59,7 @@ export default function ActiveExercise({ mode = 'STUDENT' }: ActiveExerciseProps
     (async () => {
       setLoading(true); setError('');
       try {
-        const response = await api.get<TrainingProgress>('/training-progress/current');
+        const response = await api.get<(TrainingProgress & { show_workout_timer?: boolean }) | null>('/training-progress/current');
         const current = response.data;
         const detail = await api.get<Training>(`/training-progress/${trainingId}`);
         if (active) {
@@ -69,6 +71,7 @@ export default function ActiveExercise({ mode = 'STUDENT' }: ActiveExerciseProps
             ? current.exercise_groups
             : detail.data.exercise_groups || [];
           setProgress(current);
+          setShowWorkoutTimer(current.show_workout_timer === true);
           setTraining({ ...detail.data, exercises: executionExercises, exercise_groups: executionGroups });
           sessionStorage.setItem('active-training-progress', JSON.stringify(current));
           const block = getWorkoutBlockForExercise(executionExercises, executionGroups, exerciseId);
@@ -105,6 +108,7 @@ export default function ActiveExercise({ mode = 'STUDENT' }: ActiveExerciseProps
   const nextPendingExercise = useMemo(() => findNextPendingExercise(exercises, progress, exerciseId, groups), [exerciseId, exercises, groups, progress]);
   const workoutSummary = useMemo(() => getWorkoutProgress(exercises, progress, groups), [exercises, groups, progress]);
   const hasRecordedSeries = Boolean(progress?.completed_series?.length);
+  const workoutStartedAt = progress?.started_at ? Date.parse(progress.started_at) : NaN;
 
   const updateSeriesLoad = (targetExerciseId: string, value: string) => {
     setSeriesLoads(current => ({ ...current, [targetExerciseId]: value }));
@@ -196,7 +200,10 @@ export default function ActiveExercise({ mode = 'STUDENT' }: ActiveExerciseProps
         {error && <Alert severity="error">{error}</Alert>}
         {loading ? <Typography role="status">Carregando exercício…</Typography> : exercise ? (
           <>
-            <Stack direction="row" justifyContent="flex-end" sx={{ mb: 1 }}>
+            <Stack direction="row" alignItems="center" justifyContent="flex-end" sx={{ mb: 1, columnGap: 1, flexWrap: 'wrap' }}>
+              {mode === 'STUDENT' && showWorkoutTimer && progress?.training_id === trainingId && Number.isFinite(workoutStartedAt) && (
+                <WorkoutElapsedTime startedAt={workoutStartedAt} />
+              )}
               <Button startIcon={<FormatListNumbered />} onClick={() => setExercisesOpen(true)}>
                 Exercícios · {workoutSummary.completedExercises}/{workoutSummary.totalExercises}
               </Button>

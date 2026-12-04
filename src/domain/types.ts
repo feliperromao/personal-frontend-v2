@@ -12,6 +12,7 @@ export interface User {
   height: number;
   monthly_value_brl: number;
   blocked: boolean;
+  show_workout_timer?: boolean;
   subscription_id?: string | null;
   pending_subscription_id?: string | null;
   subscription_trial?: PlanTrial | null;

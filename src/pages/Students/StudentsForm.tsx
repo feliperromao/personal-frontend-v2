@@ -27,13 +27,14 @@ const studentSchema = (editing: boolean) => yup.object({
   height: yup.number().typeError('Informe um número.').min(1, 'Informe uma altura válida.').required(),
   monthly_value_brl: yup.number().typeError('Informe um número.').min(0, 'O valor não pode ser negativo.').required(),
   blocked: yup.boolean().required(),
+  show_workout_timer: yup.boolean().required(),
 }).stripUnknown();
 
 export type StudentFormValues = yup.InferType<ReturnType<typeof studentSchema>>;
 
 const emptyUser: StudentFormValues = {
   name: '', email: '', password: '', confirm_password: '', phone: '', birthdate: '',
-  weight: 0, height: 0, monthly_value_brl: 0, blocked: false,
+  weight: 0, height: 0, monthly_value_brl: 0, blocked: false, show_workout_timer: false,
 };
 
 export default function StudentsForm({ user, isOpen, onSubmit, handleClose }: StudentsFormProps) {
@@ -44,7 +45,10 @@ export default function StudentsForm({ user, isOpen, onSubmit, handleClose }: St
 
   useEffect(() => {
     if (isOpen) {
-      reset(user ? { ...emptyUser, ...user, password: '', confirm_password: '' } : emptyUser);
+      reset(user ? {
+        ...emptyUser, ...user, password: '', confirm_password: '',
+        show_workout_timer: user.show_workout_timer === true,
+      } : emptyUser);
       setSubmitError('');
     }
   }, [isOpen, reset, user]);
@@ -92,6 +96,14 @@ export default function StudentsForm({ user, isOpen, onSubmit, handleClose }: St
         <Grid item xs={12}>
           <Controller name="blocked" control={control} render={({ field: input }) => (
             <FormControlLabel control={<Switch checked={!input.value} onChange={(event) => input.onChange(!event.target.checked)} />} label="Permitir acesso ao aplicativo" />
+          )} />
+          <Controller name="show_workout_timer" control={control} render={({ field: input }) => (
+            <FormControlLabel
+              control={<Switch checked={input.value} onChange={(_, checked) => input.onChange(checked)} />}
+              label="Exibir tempo de treino"
+              disabled={isSubmitting}
+              sx={{ display: 'flex', width: 'fit-content', minHeight: 44 }}
+            />
           )} />
         </Grid>
       </Grid>
