@@ -9,11 +9,15 @@ test('personal e aluno podem definir uma nova senha no perfil', async ({ page },
       type: 'STUDENT',
     }));
   });
-  await page.route('**/auth/change-password', (route) => route.fulfill({
-    status: 200,
-    contentType: 'application/json',
-    body: JSON.stringify({ message: 'Senha redefinida com sucesso.' }),
+  await page.route('**/auth/recaptcha', (route) => route.fulfill({ json: { siteKey: 'recaptcha-e2e-key' } }));
+  await page.route('https://www.google.com/recaptcha/api.js?render=recaptcha-e2e-key', (route) => route.fulfill({
+    contentType: 'application/javascript',
+    body: 'window.grecaptcha = { ready: (callback) => callback(), execute: async (_key, { action }) => `token-${action}` };',
   }));
+  await page.route('**/auth/change-password', (route) => {
+    expect(route.request().postDataJSON().recaptcha_token).toBe('token-change_password');
+    return route.fulfill({ json: { message: 'Senha redefinida com sucesso.' } });
+  });
 
   await page.goto('/profile');
   await expect(page.getByRole('heading', { name: 'Sua conta' })).toBeVisible();
@@ -21,7 +25,7 @@ test('personal e aluno podem definir uma nova senha no perfil', async ({ page },
   await expect(page.getByLabel('Nova senha', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Confirmar nova senha')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
-  await page.screenshot({ path: `.impeccable/review/change-password-${testInfo.project.name}.png`, fullPage: true });
+  await page.screenshot({ path: testInfo.outputPath('change-password.png'), fullPage: true });
 
   await page.getByLabel('Senha atual').fill('senha-atual');
   await page.getByLabel('Nova senha', { exact: true }).fill('nova-senha-segura');

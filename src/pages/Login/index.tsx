@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { Alert, Box, Button, CircularProgress, Paper, Stack, TextField, Typography } from '@mui/material';
+import { isAxiosError } from 'axios';
 import { Controller, useForm } from 'react-hook-form';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import * as yup from 'yup';
@@ -9,6 +10,8 @@ import { usePwa } from '../../platform/PwaContext';
 import { tokens } from '../../theme';
 import api from '../@shared/api';
 import { homeByRole } from '../../auth/ProtectedRoute';
+import RecaptchaNotice from '../../auth/RecaptchaNotice';
+import { recaptchaErrorMessage, useRecaptcha } from '../../auth/recaptcha';
 import { UserRole } from '../../domain/types';
 
 interface LoginFields { email: string; password: string }
@@ -23,10 +26,10 @@ export default function Login() {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const { online } = usePwa();
-  const [loading, setLoading] = useState(false);
+  const getRecaptchaToken = useRecaptcha('login', online);
   const [error, setError] = useState('');
   const errorRef = useRef<HTMLDivElement>(null);
-  const { control, handleSubmit, formState: { errors } } = useForm<LoginFields>({
+  const { control, handleSubmit, formState: { errors, isSubmitting } } = useForm<LoginFields>({
     resolver: yupResolver(schema),
     defaultValues: { email: '', password: '' },
   });
@@ -37,10 +40,10 @@ export default function Login() {
 
   const submit = async (values: LoginFields) => {
     if (!online) return;
-    setLoading(true);
     setError('');
     try {
-      const { data } = await api.post('/auth/login', values);
+      const recaptcha_token = await getRecaptchaToken();
+      const { data } = await api.post('/auth/login', { ...values, recaptcha_token });
       localStorage.setItem('user', JSON.stringify(data.user));
       localStorage.setItem('auth-token', data.access_token);
       localStorage.setItem('install-prompt-pending', '1');
@@ -49,14 +52,17 @@ export default function Login() {
       const safeReturn = requested && /^\/(?![/\\])/.test(requested) ? requested : undefined;
       const role = data.user.type as UserRole;
       navigate(safeReturn || homeByRole[role] || '/login', { replace: true });
-    } catch (requestError: any) {
-      if (!requestError?.response) {
+    } catch (requestError) {
+      const verificationError = recaptchaErrorMessage(requestError);
+      if (verificationError) {
+        setError(verificationError);
+      } else if (isAxiosError(requestError) && requestError.response?.status === 401) {
+        setError('E-mail ou senha incorretos. Confira os dados e tente novamente.');
+      } else if (isAxiosError(requestError) && !requestError.response) {
         setError('Não foi possível alcançar o servidor. Verifique a conexão e tente novamente.');
       } else {
-        setError('E-mail ou senha incorretos. Confira os dados e tente novamente.');
+        setError('Não foi possível entrar. Tente novamente em instantes.');
       }
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -103,9 +109,10 @@ export default function Login() {
                   <TextField {...field} autoComplete="current-password" label="Senha" type="password" error={Boolean(errors.password)} helperText={errors.password?.message} />
                 )}
               />
-              <Button type="submit" variant="contained" size="large" disabled={loading || !online} sx={{ mt: 1 }}>
-                {loading ? <><CircularProgress size={20} color="inherit" sx={{ mr: 1 }} />Entrando…</> : 'Entrar'}
+              <Button type="submit" variant="contained" size="large" disabled={isSubmitting || !online} sx={{ mt: 1 }}>
+                {isSubmitting ? <><CircularProgress size={20} color="inherit" sx={{ mr: 1 }} />Entrando…</> : 'Entrar'}
               </Button>
+              <RecaptchaNotice />
             </Stack>
           </Box>
           <Box sx={{ mt: 3, pt: 1.5, borderTop: 1, borderColor: 'divider' }}>

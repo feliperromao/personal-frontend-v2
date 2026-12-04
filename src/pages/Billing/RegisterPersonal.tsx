@@ -4,6 +4,8 @@ import { Alert, Box, Button, Stack, TextField, Typography } from '@mui/material'
 import { Controller, useForm } from 'react-hook-form';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import * as yup from 'yup';
+import RecaptchaNotice from '../../auth/RecaptchaNotice';
+import { recaptchaErrorMessage, useRecaptcha } from '../../auth/recaptcha';
 import type { SubscriptionPlan, User } from '../../domain/types';
 import { usePwa } from '../../platform/PwaContext';
 import api from '../@shared/api';
@@ -30,6 +32,7 @@ const schema = yup.object({
 
 export default function RegisterPersonal() {
   const { online } = usePwa();
+  const getRecaptchaToken = useRecaptcha('register_personal', online);
   const navigate = useNavigate();
   const [query] = useSearchParams();
   const requestedPlanId = query.get('plano');
@@ -73,7 +76,8 @@ export default function RegisterPersonal() {
     if (!online) return;
     setSubmitError('');
     try {
-      const { data } = await api.post<{ access_token: string; user: User }>('/auth/register-personal', values);
+      const recaptcha_token = await getRecaptchaToken();
+      const { data } = await api.post<{ access_token: string; user: User }>('/auth/register-personal', { ...values, recaptcha_token });
       localStorage.setItem('auth-token', data.access_token);
       localStorage.setItem('user', JSON.stringify(data.user));
       if (data.user.subscription_id) {
@@ -87,7 +91,7 @@ export default function RegisterPersonal() {
         navigate('/assinatura', { replace: true, state: { error: billingError(error, 'Sua conta foi criada. Tente abrir o pagamento novamente.') } });
       }
     } catch (error) {
-      setSubmitError(billingError(error, 'Não foi possível criar sua conta. Tente novamente.'));
+      setSubmitError(recaptchaErrorMessage(error) ?? billingError(error, 'Não foi possível criar sua conta. Tente novamente.'));
     }
   });
 
@@ -98,7 +102,6 @@ export default function RegisterPersonal() {
       action={<Button component={Link} to="/login" sx={{ px: 1 }}>Já tenho conta</Button>}
     >
       {!online && <Alert severity="warning" sx={{ mb: 3 }}>Conecte-se à internet para criar sua conta.</Alert>}
-      {submitError && <Alert severity="error" sx={{ mb: 3 }}>{submitError}</Alert>}
       <Box component="form" noValidate onSubmit={submit} sx={billingColumns}>
         <Stack component="section" spacing={2} aria-labelledby="registration-details">
           <Typography id="registration-details" component="h2" variant="h4">Seus dados</Typography>
@@ -124,10 +127,12 @@ export default function RegisterPersonal() {
               <PlanOptions labelledBy="registration-plans" plans={plans} value={field.value} onChange={field.onChange} inputRef={field.ref} disabled={isSubmitting} error={errors.subscription_id?.message} />
             )} />
           )}
+          {submitError && <Alert severity="error">{submitError}</Alert>}
           <Button type="submit" variant="contained" size="large" disabled={!online || loading || loadError || isSubmitting || !plans.length}>
             {isSubmitting ? 'Criando conta…' : plan && plan.price_brl > 0 ? 'Criar conta e ir para o pagamento' : 'Criar conta'}
           </Button>
           {plan && plan.price_brl > 0 && <Typography variant="body2" color="text.secondary">Pague uma vez por Pix ou cartão na Asaas. O acesso é liberado após a confirmação.</Typography>}
+          <RecaptchaNotice />
         </Stack>
       </Box>
     </BillingLayout>

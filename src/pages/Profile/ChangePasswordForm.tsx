@@ -2,8 +2,11 @@ import { useRef, useState } from 'react';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { LockResetOutlined } from '@mui/icons-material';
 import { Alert, Box, Button, CircularProgress, Paper, Stack, TextField, Typography } from '@mui/material';
+import { isAxiosError } from 'axios';
 import { Controller, useForm } from 'react-hook-form';
 import * as yup from 'yup';
+import RecaptchaNotice from '../../auth/RecaptchaNotice';
+import { recaptchaErrorMessage, useRecaptcha } from '../../auth/recaptcha';
 import { usePwa } from '../../platform/PwaContext';
 import { tokens } from '../../theme';
 import api from '../@shared/api';
@@ -22,6 +25,7 @@ const schema: yup.ObjectSchema<ChangePasswordFields> = yup.object({
 
 export default function ChangePasswordForm() {
   const { online } = usePwa();
+  const getRecaptchaToken = useRecaptcha('change_password', online);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const feedbackRef = useRef<HTMLDivElement>(null);
@@ -36,16 +40,19 @@ export default function ChangePasswordForm() {
     setError('');
     setSuccess('');
     try {
-      await api.post('/auth/change-password', values);
+      const recaptcha_token = await getRecaptchaToken();
+      await api.post('/auth/change-password', { ...values, recaptcha_token });
       reset();
       setSuccess('Senha redefinida com sucesso.');
-    } catch (requestError: any) {
-      const responseMessage = requestError?.response?.data?.message;
-      setError(responseMessage === 'A senha atual está incorreta.'
-        ? responseMessage
-        : requestError?.response
-          ? 'Não foi possível redefinir a senha. Revise os dados e tente novamente.'
-          : 'Não foi possível alcançar o servidor. Verifique a conexão e tente novamente.');
+    } catch (requestError) {
+      const response = isAxiosError(requestError) ? requestError.response : undefined;
+      setError(recaptchaErrorMessage(requestError) ?? (
+        response?.data?.message === 'A senha atual está incorreta.'
+          ? response.data.message
+          : response
+            ? 'Não foi possível redefinir a senha. Revise os dados e tente novamente.'
+            : 'Não foi possível alcançar o servidor. Verifique a conexão e tente novamente.'
+      ));
     } finally {
       requestAnimationFrame(() => feedbackRef.current?.focus());
     }
@@ -86,10 +93,11 @@ export default function ChangePasswordForm() {
             )}
           />
         </Box>
-        <Stack direction="row" justifyContent="flex-end" sx={{ mt: 2 }}>
+        <Stack alignItems="flex-end" spacing={1.5} sx={{ mt: 2 }}>
           <Button type="submit" variant="contained" startIcon={isSubmitting ? <CircularProgress size={18} color="inherit" /> : <LockResetOutlined />} disabled={isSubmitting || !online}>
             {isSubmitting ? 'Salvando…' : 'Salvar nova senha'}
           </Button>
+          <RecaptchaNotice />
         </Stack>
       </Box>
     </Paper>

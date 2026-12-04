@@ -25,6 +25,8 @@ a { color: inherit; text-underline-offset: 0.2em; }
 
 button, input, textarea, select { font: inherit; }
 
+.grecaptcha-badge { visibility: hidden; }
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after {

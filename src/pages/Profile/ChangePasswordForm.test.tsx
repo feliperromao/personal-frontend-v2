@@ -12,6 +12,11 @@ vi.mock('../@shared/api', () => ({
   default: { post: vi.fn() },
 }));
 
+vi.mock('../../auth/recaptcha', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../auth/recaptcha')>(),
+  useRecaptcha: () => async () => 'recaptcha-test-token',
+}));
+
 function renderForm() {
   return render(
     <ThemeProvider theme={appTheme}>
@@ -37,6 +42,7 @@ describe('ChangePasswordForm', () => {
       current_password: 'senha-atual',
       password: 'nova-senha-segura',
       confirm_password: 'nova-senha-segura',
+      recaptcha_token: 'recaptcha-test-token',
     }));
     expect(await screen.findByText('Senha redefinida com sucesso.')).toBeInTheDocument();
     expect(screen.queryByLabelText('E-mail')).not.toBeInTheDocument();
