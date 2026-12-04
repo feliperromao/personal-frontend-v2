@@ -139,7 +139,7 @@ export default function EvolutionReport({ mode = 'STUDENT' }: EvolutionReportPro
             <TextField
               select
               SelectProps={{ native: true }}
-              InputLabelProps={{ sx: { color: `${tokens.color.muted} !important` } }}
+              InputLabelProps={{ shrink: true, sx: { color: `${tokens.color.muted} !important` } }}
               FormHelperTextProps={{ sx: { color: 'text.secondary' } }}
               label="Exercício"
               value={report?.selected_exercise_id || ''}
