@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { yupResolver } from '@hookform/resolvers/yup';
-import { AssignmentOutlined, StraightenOutlined } from '@mui/icons-material';
+import { AssignmentOutlined, FormatListNumbered, StraightenOutlined } from '@mui/icons-material';
 import { Alert, Button, FormControlLabel, Grid, Stack, Switch, TextField, Typography } from '@mui/material';
 import { Controller, useForm } from 'react-hook-form';
 import * as yup from 'yup';
@@ -10,6 +10,7 @@ import type { MeasurementInput } from '../../domain/studentMeasurements';
 import { User } from '../../domain/types';
 import AnamnesisDialog from './AnamnesisDialog';
 import MeasurementsDialog from './MeasurementsDialog';
+import ShowTrainings from './ShowTrainings';
 
 interface StudentsFormProps {
   user?: User | null;
@@ -55,6 +56,7 @@ export default function StudentsForm({ user, isOpen, onSubmit, handleClose }: St
   const [anamnesisDraft, setAnamnesisDraft] = useState<AnamnesisAnswers>();
   const [anamnesisSaved, setAnamnesisSaved] = useState(false);
   const [measurementsOpen, setMeasurementsOpen] = useState(false);
+  const [trainingsOpen, setTrainingsOpen] = useState(false);
   const [initialMeasurement, setInitialMeasurement] = useState<MeasurementInput>();
   const schema = useMemo(() => studentSchema(editing), [editing]);
   const { control, getValues, handleSubmit, reset, formState: { errors, isSubmitting, isDirty } } = useForm<StudentFormValues>({ resolver: yupResolver(schema), defaultValues: emptyUser, shouldFocusError: true });
@@ -64,6 +66,7 @@ export default function StudentsForm({ user, isOpen, onSubmit, handleClose }: St
     setAnamnesisDraft(undefined);
     setAnamnesisSaved(false);
     setMeasurementsOpen(false);
+    setTrainingsOpen(false);
     setInitialMeasurement(undefined);
     if (isOpen) {
       reset(user ? {
@@ -107,6 +110,13 @@ export default function StudentsForm({ user, isOpen, onSubmit, handleClose }: St
     <Modal open={isOpen} title={editing ? 'Editar aluno' : 'Cadastrar aluno'} handleClose={close} handleSubmit={submit} submitting={isSubmitting}>
       <Grid container spacing={2} sx={{ pt: 0.5 }}>
         {submitError && <Grid item xs={12}><Alert severity="error">{submitError}</Alert></Grid>}
+        {editing && (
+          <Grid item xs={12}>
+            <Button type="button" variant="outlined" startIcon={<FormatListNumbered />} disabled={isSubmitting} onClick={() => setTrainingsOpen(true)}>
+              Treinos do aluno
+            </Button>
+          </Grid>
+        )}
         <Grid item xs={12}>{field('name', 'Nome')}</Grid>
         <Grid item xs={12}>{field('email', 'E-mail', { type: 'email' })}</Grid>
         <Grid item xs={12} md={6}>{field('password', 'Senha', { type: 'password', required: !editing })}</Grid>
@@ -176,6 +186,9 @@ export default function StudentsForm({ user, isOpen, onSubmit, handleClose }: St
         </Grid>
       </Grid>
     </Modal>
+    {isOpen && trainingsOpen && user?.id && (
+      <ShowTrainings key={user.id} studentId={user.id} studentName={user.name} handleClose={() => setTrainingsOpen(false)} />
+    )}
     {isOpen && anamnesisOpen && (
       <AnamnesisDialog
         studentId={user?.id}

@@ -12,7 +12,7 @@ import { GridRowId } from '@mui/x-data-grid';
 
 interface ItemsMenuProps {
   rowId: GridRowId;
-  children?: ReactNode;
+  children?: (close: () => void) => ReactNode;
   label?: string;
   handleDelete: (id: GridRowId) => void;
   handleEdit: (id: GridRowId) => void;
@@ -105,7 +105,7 @@ const ItemsMenu: React.FC<ItemsMenuProps> = ({ rowId, children, label = 'more', 
         open={open}
         onClose={handleClose}
       >
-        { children }
+        {children?.(handleClose)}
         { children ? (<Divider sx={{ my: 0.5 }} />) : null}
         <MenuItem onClick={onEditClick} disableRipple>
           <EditIcon />

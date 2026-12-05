@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Add, ArrowDownward, ArrowUpward, Close, Delete, EditOutlined, LinkOutlined, LinkOffOutlined, Save } from '@mui/icons-material';
 import { Alert, Autocomplete, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton, Paper, Stack, Switch, TextField, Typography, useMediaQuery, useTheme } from '@mui/material';
 import { Exercise, ExerciseGroup, Training, TrainingInput } from '../../domain/types';
@@ -11,12 +11,14 @@ export interface Option { label: string; value: string }
 interface TrainingFormProps {
   training?: Training | null;
   isOpen: boolean;
-  students: Option[];
+  students?: Option[];
+  assignedStudent?: Option;
   onSubmit: (training: TrainingInput) => Promise<void> | void;
   handleClose: () => void;
 }
 
 const empty: TrainingInput = { name: '', description: '', show_to_student: false, exercises: [], exercise_groups: [] };
+const noStudents: Option[] = [];
 
 export const toTrainingInput = (training?: Training | TrainingInput | null): TrainingInput => {
   const studentId = training?.student_id?.trim();
@@ -30,9 +32,11 @@ export const toTrainingInput = (training?: Training | TrainingInput | null): Tra
   };
 };
 
-export default function TrainingForm({ training, isOpen, students, onSubmit, handleClose }: TrainingFormProps) {
+export default function TrainingForm({ training, isOpen, students = noStudents, assignedStudent, onSubmit, handleClose }: TrainingFormProps) {
   const theme = useTheme();
   const mobile = useMediaQuery(theme.breakpoints.down('md'));
+  const titleId = useId();
+  const assignedStudentId = assignedStudent?.value;
   const [form, setForm] = useState<TrainingInput>(empty);
   const [student, setStudent] = useState<Option | null>(null);
   const [exercises, setExercises] = useState<Exercise[]>([]);
@@ -46,11 +50,11 @@ export default function TrainingForm({ training, isOpen, students, onSubmit, han
 
   useEffect(() => {
     if (!isOpen) return;
-    const next = toTrainingInput(training);
+    const next = toTrainingInput(assignedStudentId ? { ...empty, ...training, student_id: assignedStudentId } : training);
     setForm(next); setExercises(next.exercises || []); setGroups(next.exercise_groups || []); setSelectedForCombination([]);
     setStudent(students.find((item) => item.value === next.student_id) || null);
     setDirty(false); setError('');
-  }, [isOpen, students, training]);
+  }, [assignedStudentId, isOpen, students, training]);
 
   const close = () => {
     if (dirty && !window.confirm('Descartar as alterações deste treino?')) return;
@@ -108,15 +112,18 @@ export default function TrainingForm({ training, isOpen, students, onSubmit, han
     finally { setSubmitting(false); }
   };
 
+  const hasStudent = Boolean(assignedStudent || student);
+
   return (
-    <Dialog fullScreen={mobile} fullWidth maxWidth="md" open={isOpen} onClose={(_, reason) => { if (!submitting && reason !== 'backdropClick') close(); }} PaperProps={{ component: 'form', onSubmit: submit }}>
-      <DialogTitle sx={{ position: 'sticky', top: 0, zIndex: 2, bgcolor: 'background.paper', borderBottom: 1, borderColor: 'divider' }}>{training ? 'Editar treino' : 'Criar treino'}</DialogTitle>
+    <Dialog fullScreen={mobile} fullWidth maxWidth="md" open={isOpen} aria-labelledby={titleId} onClose={(_, reason) => { if (!submitting && reason !== 'backdropClick') close(); }} PaperProps={{ component: 'form', onSubmit: submit }}>
+      <DialogTitle id={titleId} sx={{ position: 'sticky', top: 0, zIndex: 2, bgcolor: 'background.paper', borderBottom: 1, borderColor: 'divider' }}>{training ? 'Editar treino' : 'Criar treino'}</DialogTitle>
       <DialogContent sx={{ pt: '24px!important' }}>
         <Stack spacing={3}>
+          {assignedStudent && <Typography color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>Treino de <Box component="strong" color="text.primary">{assignedStudent.label}</Box></Typography>}
           {error && <Alert severity="error" tabIndex={-1}>{error}</Alert>}
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0,1fr))' }, gap: 2 }}>
-            <TextField autoFocus required label="Nome do treino" value={form.name} onChange={(event) => update({ name: event.target.value })} inputProps={{ minLength: 3 }} />
-            <Autocomplete
+            <TextField autoFocus required label="Nome do treino" value={form.name} onChange={(event) => update({ name: event.target.value })} inputProps={{ minLength: 3 }} sx={assignedStudent ? { gridColumn: '1 / -1' } : undefined} />
+            {!assignedStudent && <Autocomplete
               options={students}
               value={student}
               onChange={(_, value) => {
@@ -124,11 +131,11 @@ export default function TrainingForm({ training, isOpen, students, onSubmit, han
                 update({ student_id: value?.value, show_to_student: value ? form.show_to_student : false });
               }}
               renderInput={(params) => <TextField {...params} label="Aluno (opcional)" helperText="Sem aluno, o treino fica disponível apenas para você executar." />}
-            />
+            />}
             <TextField label="Orientação geral (opcional)" value={form.description ?? ''} onChange={(event) => update({ description: event.target.value })} multiline minRows={3} sx={{ gridColumn: { md: '1 / -1' } }} />
             <FormControlLabel
-              control={<Switch checked={Boolean(student && form.show_to_student)} disabled={!student} onChange={(_, checked) => update({ show_to_student: checked })} />}
-              label={student ? 'Publicar para o aluno' : 'Associe um aluno para publicar'}
+              control={<Switch checked={hasStudent && form.show_to_student} disabled={!hasStudent} onChange={(_, checked) => update({ show_to_student: checked })} />}
+              label={hasStudent ? 'Publicar para o aluno' : 'Associe um aluno para publicar'}
             />
           </Box>
 

@@ -87,7 +87,11 @@ export default function Students() {
     { field: 'monthly_value_brl', headerName: 'Mensalidade', width: 150, valueFormatter: (value) => `R$ ${Number(value || 0).toFixed(2).replace('.', ',')}` },
     { field: 'actions', type: 'actions', headerName: 'Ações', width: 90, getActions: ({ id }) => [
       <ItemsMenu key={id} rowId={id} handleDelete={() => setDeleteId(id.toString())} handleEdit={() => edit(id)}>
-        <MenuItem onClick={() => setTrainingStudent(users.find((user) => user.id === id.toString()))}><FormatListNumbered sx={{ mr: 1 }} />Ver treinos</MenuItem>
+        {(closeMenu) => (
+          <MenuItem onClick={() => { closeMenu(); setTrainingStudent(users.find((user) => user.id === id.toString())); }}>
+            <FormatListNumbered sx={{ mr: 1 }} />Ver treinos
+          </MenuItem>
+        )}
       </ItemsMenu>,
     ] },
   ];
@@ -130,7 +134,7 @@ export default function Students() {
         )}
       </Stack>
 
-      <ShowTrainings handleClose={() => setTrainingStudent(undefined)} open={Boolean(trainingStudent)} student={trainingStudent} />
+      {trainingStudent?.id && <ShowTrainings key={trainingStudent.id} studentId={trainingStudent.id} studentName={trainingStudent.name} handleClose={() => setTrainingStudent(undefined)} />}
       <UserForm user={editing} isOpen={formOpen} onSubmit={submit} handleClose={() => { setFormOpen(false); setEditing(undefined); }} />
       <DeleteDialog title="Excluir aluno" handleCloseDeleteDialog={confirmDelete} isOpen={Boolean(deleteId)} />
       <FloatingButton onClick={() => { setEditing(undefined); setFormOpen(true); }} />
