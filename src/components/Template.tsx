@@ -66,13 +66,13 @@ const personalItems = [
   { label: 'Alunos', mobileLabel: 'Alunos', path: '/students', icon: <PeopleOutline /> },
   { label: 'Exercícios', mobileLabel: 'Exercícios', path: '/exercises', icon: <FitnessCenterOutlined /> },
   { label: 'Treinos', mobileLabel: 'Treinos', path: '/trainings', icon: <SportsGymnasticsOutlined /> },
-  { label: 'Relatórios', mobileLabel: 'Evolução', path: '/reports/evolution', icon: <QueryStatsOutlined /> },
+  { label: 'Progresso', mobileLabel: 'Progresso', path: '/reports/evolution', icon: <QueryStatsOutlined /> },
   { label: 'Financeiro', mobileLabel: 'Financeiro', path: '/financeiro', icon: <AccountBalanceWalletOutlined /> },
 ];
 
 const studentItems = [
   { label: 'Meus treinos', mobileLabel: 'Treinos', path: '/my-workouts', icon: <SportsGymnasticsOutlined /> },
-  { label: 'Relatórios', mobileLabel: 'Evolução', path: '/my-evolution', icon: <QueryStatsOutlined /> },
+  { label: 'Progresso', mobileLabel: 'Progresso', path: '/my-evolution', icon: <QueryStatsOutlined /> },
 ];
 
 const studentProfileItem = { label: 'Perfil', mobileLabel: 'Perfil', path: '/profile', icon: <PersonOutline /> };

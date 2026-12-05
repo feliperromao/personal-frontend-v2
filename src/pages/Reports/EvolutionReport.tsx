@@ -1,245 +1,247 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Replay, SwipeOutlined, TrendingDown, TrendingFlat, TrendingUp } from '@mui/icons-material';
-import { Alert, Box, Button, Chip, Divider, Paper, Skeleton, Stack, TextField, Typography } from '@mui/material';
+import { useEffect, useState } from 'react';
+import { Replay } from '@mui/icons-material';
+import {
+  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
+  Paper, Skeleton, Stack, TextField, Typography,
+} from '@mui/material';
 import Template from '../../components/Template';
-import { EvolutionReport as EvolutionReportData, User, UserRole } from '../../domain/types';
-import { tokens } from '../../theme';
+import { EvolutionReport as EvolutionReportData, User, UserRole, WorkoutExecution } from '../../domain/types';
 import api from '../@shared/api';
 import EvolutionChart from './EvolutionChart';
+import WorkoutHistory from './WorkoutHistory';
 
-interface EvolutionReportProps {
-  mode?: UserRole;
-}
-
-const loadNumber = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 1 });
-const fullDate = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
-const SELF_SUBJECT = 'self';
+const loadNumber = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
+const executionDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long', timeStyle: 'short' });
+const self = 'self';
 
 function formatLoad(value: number | null) {
   return value === null ? '—' : `${loadNumber.format(value)} kg`;
 }
 
-export default function EvolutionReport({ mode = 'STUDENT' }: EvolutionReportProps) {
+function LoadEvolution({ report }: { report: EvolutionReportData }) {
+  const exercise = report.exercises.find((item) => item.id === report.selected_exercise_id);
+  const { summary } = report;
+  const change = summary.absolute_change;
+
+  return (
+    <Paper component="section" variant="outlined" aria-labelledby="load-evolution-title" sx={{ minWidth: 0 }}>
+      <Box sx={{ px: { xs: 2, sm: 2.5 }, py: 2 }}>
+        <Typography id="load-evolution-title" component="h2" variant="h4">Evolução de carga</Typography>
+        {exercise ? (
+          <>
+            <Typography component="h3" fontWeight={750} sx={{ mt: 1 }}>{exercise.name}</Typography>
+            <Typography color="text.secondary" variant="body2">Maior carga por sessão</Typography>
+          </>
+        ) : (
+          <Typography color="text.secondary" variant="body2" sx={{ mt: 1 }}>
+            O gráfico aparece quando houver séries com carga registrada.
+          </Typography>
+        )}
+      </Box>
+
+      {exercise && (
+        <>
+          <Box sx={{ px: 1.5, pb: 1.25 }}>
+            <EvolutionChart points={report.points} exerciseName={exercise.name} />
+          </Box>
+          <Box component="dl" sx={{
+            display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', m: 0,
+            borderTop: 1, borderColor: 'divider', fontVariantNumeric: 'tabular-nums',
+          }}>
+            {[
+              ['Última carga', formatLoad(summary.current_load)],
+              ['Recorde', formatLoad(summary.personal_best)],
+              ['Variação', report.points.length < 2 || change === null ? '—' : `${change > 0 ? '+' : ''}${formatLoad(change)}`],
+              ['Primeira carga', formatLoad(summary.initial_load)],
+              ['Execuções', summary.total_executions],
+              ['Séries registradas', summary.total_series],
+            ].map(([label, value], index) => (
+              <Box key={label} sx={{
+                px: { xs: 1.5, sm: 2 }, py: 1.25,
+                borderLeft: index % 3 ? 1 : 0, borderTop: index >= 3 ? 1 : 0, borderColor: 'divider',
+              }}>
+                <Typography component="dt" variant="body2" color="text.secondary">{label}</Typography>
+                <Typography component="dd" variant="h5" sx={{ m: 0, mt: 0.25, fontWeight: 800 }}>{value}</Typography>
+              </Box>
+            ))}
+          </Box>
+        </>
+      )}
+    </Paper>
+  );
+}
+
+export default function EvolutionReport({ mode = 'STUDENT' }: { mode?: UserRole }) {
   const personal = mode === 'PERSONAL';
   const [students, setStudents] = useState<User[]>([]);
-  const [subjectId, setSubjectId] = useState(personal ? SELF_SUBJECT : '');
+  const [subjectId, setSubjectId] = useState(self);
+  const [trainingId, setTrainingId] = useState('');
+  const [exerciseId, setExerciseId] = useState('');
   const [report, setReport] = useState<EvolutionReportData | null>(null);
   const [loadingStudents, setLoadingStudents] = useState(personal);
   const [loadingReport, setLoadingReport] = useState(true);
-  const [error, setError] = useState('');
-  const reportRequest = useRef<AbortController | null>(null);
-
-  const loadReport = useCallback(async (selectedStudentId?: string, exerciseId?: string) => {
-    reportRequest.current?.abort();
-    const controller = new AbortController();
-    reportRequest.current = controller;
-    setLoadingReport(true);
-    setError('');
-    try {
-      const studentId = personal && selectedStudentId && selectedStudentId !== SELF_SUBJECT
-        ? selectedStudentId
-        : undefined;
-      const { data } = await api.get<EvolutionReportData>('/reports/evolution', {
-        signal: controller.signal,
-        params: {
-          ...(studentId ? { student_id: studentId } : {}),
-          ...(exerciseId ? { exercise_id: exerciseId } : {}),
-        },
-      });
-      if (reportRequest.current === controller) setReport(data);
-    } catch {
-      if (controller.signal.aborted) return;
-      setError('Não foi possível carregar a evolução. Verifique a conexão e tente novamente.');
-    } finally {
-      if (reportRequest.current === controller) setLoadingReport(false);
-    }
-  }, [personal]);
-
-  useEffect(() => () => reportRequest.current?.abort(), []);
-
-  const loadStudents = useCallback(async () => {
-    setLoadingStudents(true);
-    setError('');
-    try {
-      const { data } = await api.get<User[]>('/students/list-all');
-      setStudents(Array.isArray(data) ? data : []);
-    } catch {
-      setError('Não foi possível carregar seus alunos. Tente novamente.');
-    } finally {
-      setLoadingStudents(false);
-    }
-  }, []);
+  const [studentsError, setStudentsError] = useState(false);
+  const [reportError, setReportError] = useState(false);
+  const [studentReload, setStudentReload] = useState(0);
+  const [reportReload, setReportReload] = useState(0);
+  const [removing, setRemoving] = useState<WorkoutExecution | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [removalError, setRemovalError] = useState(false);
+  const [feedback, setFeedback] = useState('');
+  const studentId = personal && subjectId !== self ? subjectId : undefined;
 
   useEffect(() => {
-    if (!personal) {
-      loadReport();
-      return;
-    }
+    if (!personal) return;
+    const controller = new AbortController();
+    setLoadingStudents(true);
+    setStudentsError(false);
+    api.get<User[]>('/students/list-all', { signal: controller.signal })
+      .then(({ data }) => {
+        if (!controller.signal.aborted) setStudents(Array.isArray(data) ? data : []);
+      })
+      .catch(() => { if (!controller.signal.aborted) setStudentsError(true); })
+      .finally(() => { if (!controller.signal.aborted) setLoadingStudents(false); });
+    return () => controller.abort();
+  }, [personal, studentReload]);
 
-    loadStudents();
-    loadReport(SELF_SUBJECT);
-  }, [loadReport, loadStudents, personal]);
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoadingReport(true);
+    setReportError(false);
+    api.get<EvolutionReportData>('/reports/evolution', {
+      signal: controller.signal,
+      params: {
+        ...(studentId ? { student_id: studentId } : {}),
+        ...(trainingId ? { training_id: trainingId } : {}),
+        ...(exerciseId ? { exercise_id: exerciseId } : {}),
+      },
+    })
+      .then(({ data }) => { if (!controller.signal.aborted) setReport(data); })
+      .catch(() => { if (!controller.signal.aborted) setReportError(true); })
+      .finally(() => { if (!controller.signal.aborted) setLoadingReport(false); });
+    return () => controller.abort();
+  }, [studentId, trainingId, exerciseId, reportReload]);
 
-  const exercise = useMemo(
-    () => report?.exercises.find((item) => item.id === report.selected_exercise_id),
-    [report],
-  );
-  const change = report?.summary.absolute_change ?? null;
-  const trend = change === null || change === 0
-    ? { label: 'Carga estável', color: 'default' as const, icon: <TrendingFlat /> }
-    : change > 0
-      ? { label: `+${loadNumber.format(change)} kg desde o início`, color: 'success' as const, icon: <TrendingUp /> }
-      : { label: `${loadNumber.format(change)} kg desde o início`, color: 'warning' as const, icon: <TrendingDown /> };
+  const selectedTraining = report?.trainings.some((training) => training.id === trainingId) ? trainingId : '';
+  const selectedExercise = report?.exercises.some((item) => item.id === exerciseId) ? exerciseId : '';
 
-  const selectSubject = (nextSubjectId: string) => {
-    setSubjectId(nextSubjectId);
+  function selectSubject(id: string) {
     setReport(null);
-    loadReport(nextSubjectId);
-  };
+    setFeedback('');
+    setTrainingId('');
+    setExerciseId('');
+    setSubjectId(id);
+  }
 
-  const selectExercise = (exerciseId: string) => {
-    loadReport(personal ? subjectId : undefined, exerciseId);
-  };
-
-  const retry = () => {
-    if (personal) loadStudents();
-    loadReport(personal ? subjectId : undefined, report?.selected_exercise_id || undefined);
-  };
+  async function removeExecution() {
+    if (!removing || deleting) return;
+    setDeleting(true);
+    setRemovalError(false);
+    try {
+      await api.delete(`/reports/executions/${removing.progress_id}`, { params: { student_id: studentId } });
+      setRemoving(null);
+      setFeedback('Treino removido do histórico.');
+      setReportReload((count) => count + 1);
+    } catch {
+      setRemovalError(true);
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   return (
-    <Template type={mode} pageName="Relatórios">
-      <Stack spacing={3.5} sx={{ maxWidth: 1120, mx: 'auto' }}>
-        <Box>
-          <Typography component="h2" variant="h2">{personal ? 'Evolução' : 'Minha evolução'}</Typography>
-          <Typography color="text.secondary" sx={{ mt: 1, maxWidth: '68ch' }}>
-            {personal
-              ? 'Acompanhe suas próprias cargas ou selecione um aluno para orientar os próximos ajustes de treino.'
-              : 'Veja sua progressão de carga em cada exercício concluído e reconheça a consistência construída treino após treino.'}
-          </Typography>
-        </Box>
-
-        <Paper sx={{ p: { xs: 2, sm: 2.5 }, border: `1px solid ${tokens.color.line}` }}>
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: personal ? 'minmax(240px, 1fr) minmax(240px, 1fr)' : 'minmax(240px, 420px)' }, gap: 2 }}>
+    <Template type={mode} pageName="Progresso">
+      <Stack spacing={2.5} sx={{ maxWidth: 1200, mx: 'auto' }}>
+        <Paper component="section" aria-label="Filtros de progresso" variant="outlined" sx={{ p: { xs: 1.5, sm: 2.5 } }}>
+          <Box sx={{
+            display: 'grid', gap: 1.5,
+            gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))', md: `repeat(${personal ? 3 : 2}, minmax(0, 1fr))` },
+          }}>
             {personal && (
               <TextField
-                select
-                SelectProps={{ native: true }}
-                InputLabelProps={{ sx: { color: `${tokens.color.muted} !important` } }}
-                FormHelperTextProps={{ sx: { color: 'text.secondary' } }}
-                label="Visualizar evolução de"
-                value={subjectId}
-                disabled={loadingStudents}
+                select SelectProps={{ native: true }} InputLabelProps={{ shrink: true }}
+                sx={{ gridColumn: { sm: '1 / -1', md: 'auto' } }}
+                label="Histórico de" value={subjectId} disabled={loadingStudents || deleting}
                 onChange={(event) => selectSubject(event.target.value)}
-                helperText={loadingStudents ? 'Carregando alunos…' : 'Alterne entre seus treinos e os dos seus alunos'}
               >
-                <option value={SELF_SUBJECT}>Minha evolução</option>
+                <option value={self}>Meus treinos</option>
                 {students.map((student) => <option key={student.id} value={student.id}>{student.name}</option>)}
               </TextField>
             )}
             <TextField
-              select
-              SelectProps={{ native: true }}
-              InputLabelProps={{ shrink: true, sx: { color: `${tokens.color.muted} !important` } }}
-              FormHelperTextProps={{ sx: { color: 'text.secondary' } }}
-              label="Exercício"
-              value={report?.selected_exercise_id || ''}
-              disabled={loadingReport || !report?.exercises.length}
-              onChange={(event) => selectExercise(event.target.value)}
-              helperText={report?.exercises.length ? `${report.exercises.length} exercícios com histórico` : 'Aparecem aqui somente exercícios já executados'}
+              select SelectProps={{ native: true }} InputLabelProps={{ shrink: true }}
+              label="Treino executado" value={selectedTraining} disabled={loadingReport || !report?.trainings.length}
+              onChange={(event) => {
+                setTrainingId(event.target.value);
+                setExerciseId(selectedExercise);
+              }}
             >
-              <option value="">Selecione um exercício</option>
-              {report?.exercises.map((item) => (
-                <option key={item.id} value={item.id}>{item.name} · {item.executions} {item.executions === 1 ? 'execução' : 'execuções'}</option>
-              ))}
+              <option value="">Todos os treinos</option>
+              {report?.trainings.map((training) => <option key={training.id} value={training.id}>{training.name}</option>)}
+            </TextField>
+            <TextField
+              select SelectProps={{ native: true }} InputLabelProps={{ shrink: true }}
+              label="Exercício" value={selectedExercise} disabled={loadingReport || !report?.exercises.length}
+              onChange={(event) => {
+                setTrainingId(selectedTraining);
+                setExerciseId(event.target.value);
+              }}
+            >
+              <option value="">Todos os exercícios</option>
+              {report?.exercises.map((exercise) => <option key={exercise.id} value={exercise.id}>{exercise.name}</option>)}
             </TextField>
           </Box>
         </Paper>
 
-        {error && (
-          <Alert severity="error" action={<Button color="inherit" startIcon={<Replay />} onClick={retry}>Tentar novamente</Button>}>
-            {error}
+        {studentsError && (
+          <Alert severity="error" action={<Button color="inherit" onClick={() => setStudentReload((count) => count + 1)}>Tentar novamente</Button>}>
+            Não foi possível carregar seus alunos.
           </Alert>
         )}
+        {reportError && (
+          <Alert severity="error" action={<Button color="inherit" startIcon={<Replay />} onClick={() => setReportReload((count) => count + 1)}>Tentar novamente</Button>}>
+            Não foi possível carregar o progresso.
+          </Alert>
+        )}
+        {feedback && <Alert severity="success" onClose={() => setFeedback('')}>{feedback}</Alert>}
 
-        {loadingReport ? (
-          <Stack spacing={2} aria-label="Carregando evolução">
-            <Skeleton variant="rounded" height={430} />
-            <Skeleton variant="rounded" height={180} />
-          </Stack>
-        ) : report && report.exercises.length === 0 ? (
-          <Paper sx={{ p: { xs: 3, sm: 5 }, border: `1px solid ${tokens.color.line}` }}>
-            <Typography variant="h4">Ainda não há evolução para mostrar</Typography>
-            <Typography color="text.secondary" sx={{ mt: 1, maxWidth: '60ch' }}>
-              Quando {report.subject.type === 'PERSONAL' || !personal ? 'você' : report.subject.name} concluir séries com carga registrada, os primeiros pontos aparecerão aqui.
-            </Typography>
-          </Paper>
-        ) : report && exercise ? (
-          <>
-            <Paper component="section" aria-labelledby="evolution-chart-title" sx={{ border: `1px solid ${tokens.color.line}`, overflow: 'hidden' }}>
-              <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'flex-start', sm: 'center' }} gap={2} sx={{ p: { xs: 2.25, sm: 3 } }}>
-                <Box>
-                  <Typography id="evolution-chart-title" component="h3" variant="h3">{exercise.name}</Typography>
-                  <Typography color="text.secondary">Maior carga concluída em cada sessão</Typography>
-                </Box>
-                <Stack direction="row" alignItems="center" spacing={1.5} flexWrap="wrap" useFlexGap>
-                  <Typography variant="h2" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-                    {formatLoad(report.summary.current_load)}
-                  </Typography>
-                  <Chip icon={trend.icon} label={trend.label} color={trend.color} variant={trend.color === 'default' ? 'outlined' : 'filled'} />
-                </Stack>
-              </Stack>
-              <Divider />
-              <Box sx={{ px: { xs: 0.5, sm: 2 }, py: 2 }}>
-                <EvolutionChart points={report.points} exerciseName={exercise.name} />
-                {report.points.length > 4 && (
-                  <Stack direction="row" spacing={0.75} alignItems="center" justifyContent="center" sx={{ display: { sm: 'none' }, color: 'text.secondary' }}>
-                    <SwipeOutlined fontSize="small" />
-                    <Typography variant="body2">Deslize para rever as sessões anteriores</Typography>
-                  </Stack>
-                )}
-                {report.points.length === 1 && <Typography color="text.secondary" textAlign="center">A próxima execução formará a primeira linha de evolução.</Typography>}
-              </Box>
-              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' }, borderTop: `1px solid ${tokens.color.line}` }}>
-                {[
-                  ['Primeira carga', formatLoad(report.summary.initial_load)],
-                  ['Recorde', formatLoad(report.summary.personal_best)],
-                  ['Execuções', String(report.summary.total_executions)],
-                  ['Séries registradas', String(report.summary.total_series)],
-                ].map(([label, value], index) => (
-                  <Box key={label} sx={{ p: 2, borderRight: { xs: index % 2 === 0 ? `1px solid ${tokens.color.line}` : 0, md: index < 3 ? `1px solid ${tokens.color.line}` : 0 }, borderBottom: { xs: index < 2 ? `1px solid ${tokens.color.line}` : 0, md: 0 } }}>
-                    <Typography variant="body2" color="text.secondary">{label}</Typography>
-                    <Typography variant="h4" sx={{ mt: 0.25, fontVariantNumeric: 'tabular-nums' }}>{value}</Typography>
-                  </Box>
-                ))}
-              </Box>
-            </Paper>
-
-            <Box component="section" aria-labelledby="history-title">
-              <Typography id="history-title" component="h3" variant="h3">Números por treino</Typography>
-              <Typography color="text.secondary" sx={{ mt: 0.75, mb: 2 }}>A linha usa a maior carga; abaixo você confere todas as séries registradas.</Typography>
-              <Paper sx={{ border: `1px solid ${tokens.color.line}`, overflow: 'hidden' }}>
-                <Stack divider={<Divider flexItem />}>
-                  {[...report.points].reverse().map((point) => (
-                    <Box key={point.progress_id} sx={{ p: { xs: 2, sm: 2.5 }, display: 'grid', gridTemplateColumns: { xs: '1fr auto', sm: '140px minmax(0, 1fr) auto' }, gap: { xs: 1, sm: 2 }, alignItems: 'center' }}>
-                      <Typography variant="body2" color="text.secondary" sx={{ gridColumn: { xs: '1 / -1', sm: 'auto' } }}>{fullDate.format(new Date(point.executed_at))}</Typography>
-                      <Box minWidth={0}>
-                        <Typography fontWeight={750} sx={{ overflowWrap: 'anywhere' }}>{point.training_name}</Typography>
-                        <Typography variant="body2" color="text.secondary">
-                          {point.completed_series} de {point.planned_series} séries · cargas: {point.loads.map((load) => loadNumber.format(load)).join(' · ')} kg
-                        </Typography>
-                      </Box>
-                      <Box sx={{ textAlign: 'right' }}>
-                        <Typography variant="body2" color="text.secondary">Melhor da sessão</Typography>
-                        <Typography variant="h4" sx={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{formatLoad(point.max_load)}</Typography>
-                      </Box>
-                    </Box>
-                  ))}
-                </Stack>
-              </Paper>
-            </Box>
-          </>
-        ) : null}
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1.25fr) minmax(0, 1fr)' }, gap: 2.5, alignItems: 'start' }}>
+          {loadingReport ? (
+            <>
+              <Skeleton variant="rounded" height={342} role="status" aria-label="Carregando histórico" />
+              <Skeleton variant="rounded" height={342} />
+            </>
+          ) : report && !reportError && (
+            <>
+              <WorkoutHistory
+                key={JSON.stringify([studentId, selectedTraining, selectedExercise])}
+                history={report.history}
+                filtered={Boolean(selectedTraining || selectedExercise)}
+                exerciseId={selectedExercise}
+                onRemove={personal ? (workout) => { setRemovalError(false); setRemoving(workout); } : undefined}
+              />
+              <LoadEvolution report={report} />
+            </>
+          )}
+        </Box>
       </Stack>
+
+      <Dialog open={Boolean(removing)} onClose={() => { if (!deleting) setRemoving(null); }}
+        aria-labelledby="remove-workout-title" aria-describedby="remove-workout-description">
+        <DialogTitle id="remove-workout-title">Remover este treino?</DialogTitle>
+        <DialogContent>
+          <DialogContentText id="remove-workout-description">
+            {removing && `A sessão de ${removing.training_name}, em ${executionDate.format(new Date(removing.executed_at))}, será excluída do histórico e da evolução de carga.`}
+          </DialogContentText>
+          {removalError && <Alert severity="error" sx={{ mt: 2 }}>Não foi possível remover o treino. Tente novamente.</Alert>}
+        </DialogContent>
+        <DialogActions>
+          <Button autoFocus disabled={deleting} onClick={() => setRemoving(null)}>Cancelar</Button>
+          <Button color="error" variant="contained" disabled={deleting} onClick={removeExecution}>
+            {deleting ? 'Removendo…' : 'Remover treino'}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Template>
   );
 }

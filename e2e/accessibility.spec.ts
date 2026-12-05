@@ -57,7 +57,7 @@ test('treino ativo não tem violações axe sérias ou críticas', async ({ page
   await expectNoSeriousViolations(page);
 });
 
-test('relatório de evolução não tem violações axe sérias ou críticas', async ({ page }) => {
+test('progresso não tem violações axe sérias ou críticas', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('auth-token', 'axe-token');
     localStorage.setItem('user', JSON.stringify({ name: 'Ana Aluna', email: 'ana@example.com', type: 'STUDENT' }));
@@ -67,7 +67,13 @@ test('relatório de evolução não tem violações axe sérias ou críticas', a
     contentType: 'application/json',
     body: JSON.stringify({
       subject: { id: 'student-1', name: 'Ana Aluna', type: 'STUDENT' },
+      trainings: [{ id: 't1', name: 'Treino A' }],
       exercises: [{ id: 'exercise-1', name: 'Supino inclinado', executions: 2, personal_best: 25 }],
+      history: [{
+        progress_id: 'p2', training_id: 't1', training_name: 'Treino A', started_at: '2026-10-08T09:15:00Z',
+        executed_at: '2026-10-08T10:00:00Z', finish_status: 'MODERADA', finish_feedback: null, completed_series: 3,
+        exercises: [{ id: 'exercise-1', name: 'Supino inclinado', planned_series: 3, loads: [22.5, 25, 25] }],
+      }],
       selected_exercise_id: 'exercise-1',
       summary: { initial_load: 20, current_load: 25, absolute_change: 5, percentage_change: 25, personal_best: 25, total_executions: 2, total_series: 6 },
       points: [
@@ -78,7 +84,9 @@ test('relatório de evolução não tem violações axe sérias ou críticas', a
   }));
 
   await page.goto('/my-evolution');
-  await expect(page.getByRole('heading', { name: 'Minha evolução' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Progresso' })).toBeVisible();
   await expect(page.getByRole('img', { name: /Evolução de carga em Supino inclinado/ })).toBeVisible();
+  await page.getByRole('button', { name: /Treino A/ }).click();
+  await expect(page.getByText(/cargas de 22,5/)).toBeVisible();
   await expectNoSeriousViolations(page);
 });

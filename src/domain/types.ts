@@ -161,9 +161,23 @@ export interface EvolutionPoint {
   loads: number[];
 }
 
+export interface WorkoutExecution {
+  progress_id: string;
+  training_id: string;
+  training_name: string;
+  started_at: string | null;
+  executed_at: string;
+  finish_status: FinishStatus | null;
+  finish_feedback: string | null;
+  completed_series: number;
+  exercises: { id: string; name: string; planned_series: number; loads: number[] }[];
+}
+
 export interface EvolutionReport {
   subject: { id: string; name: string; type: UserRole };
+  trainings: { id: string; name: string }[];
   exercises: EvolutionExercise[];
+  history: WorkoutExecution[];
   selected_exercise_id: string | null;
   summary: {
     initial_load: number | null;

@@ -5,12 +5,20 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import api from '../@shared/api';
 import EvolutionReport from './EvolutionReport';
 
-vi.mock('../../components/Template', () => ({ default: ({ children }: { children: React.ReactNode }) => <main>{children}</main> }));
-vi.mock('../@shared/api', () => ({ default: { get: vi.fn() } }));
+vi.mock('../../components/Template', () => ({
+  default: ({ children, pageName }: { children: React.ReactNode; pageName: string }) => <main><h1>{pageName}</h1>{children}</main>,
+}));
+vi.mock('../@shared/api', () => ({ default: { get: vi.fn(), delete: vi.fn() } }));
 
 const report = {
   subject: { id: 'student-1', name: 'Ana', type: 'STUDENT' },
+  trainings: [{ id: 't1', name: 'Treino A' }],
   exercises: [{ id: 'exercise-1', name: 'Supino inclinado', executions: 2, personal_best: 25 }],
+  history: [{
+    progress_id: 'p2', training_id: 't1', training_name: 'Treino A', executed_at: '2026-10-08T10:00:00Z',
+    started_at: '2026-10-08T09:15:00Z', finish_status: 'INTENSA', finish_feedback: null, completed_series: 3,
+    exercises: [{ id: 'exercise-1', name: 'Supino inclinado', planned_series: 3, loads: [22.5, 25, 25] }],
+  }],
   selected_exercise_id: 'exercise-1',
   summary: { initial_load: 20, current_load: 25, absolute_change: 5, percentage_change: 25, personal_best: 25, total_executions: 2, total_series: 5 },
   points: [
@@ -32,14 +40,17 @@ describe('relatório de evolução', () => {
   });
 
   it('mostra a linha de evolução e os números de cada treino para o aluno', async () => {
+    const user = userEvent.setup();
     render(<MemoryRouter><EvolutionReport mode="STUDENT" /></MemoryRouter>);
 
-    expect(await screen.findByRole('heading', { name: 'Minha evolução' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Progresso' })).toBeInTheDocument();
     await waitFor(() => expect(api.get).toHaveBeenCalledWith('/reports/evolution', expect.objectContaining({ params: {} })));
-    expect(screen.getByRole('img', { name: /Evolução de carga em Supino inclinado/ })).toBeInTheDocument();
-    expect(screen.getByText('+5 kg desde o início')).toBeInTheDocument();
+    expect(await screen.findByRole('img', { name: /Evolução de carga em Supino inclinado/ })).toBeInTheDocument();
+    expect(screen.getByText('+5 kg')).toBeInTheDocument();
     expect(screen.getAllByText('25 kg').length).toBeGreaterThan(0);
-    expect(screen.getByText(/cargas: 22,5 · 25 · 25 kg/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Remover/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Treino A/ }));
+    expect(await screen.findByText(/cargas de 22,5 · 25 · 25 kg/)).toBeInTheDocument();
   });
 
   it('abre a evolução do próprio personal e permite alternar para um aluno', async () => {
@@ -52,8 +63,8 @@ describe('relatório de evolução', () => {
 
     render(<MemoryRouter><EvolutionReport mode="PERSONAL" /></MemoryRouter>);
 
-    expect(await screen.findByRole('heading', { name: 'Evolução' })).toBeInTheDocument();
-    const subjectSelect = await screen.findByRole('combobox', { name: 'Visualizar evolução de' });
+    expect(screen.getByRole('heading', { name: 'Progresso' })).toBeInTheDocument();
+    const subjectSelect = screen.getByRole('combobox', { name: 'Histórico de' });
     expect(subjectSelect).toHaveValue('self');
     await waitFor(() => expect(api.get).toHaveBeenCalledWith('/reports/evolution', expect.objectContaining({ params: {} })));
     expect(await screen.findByRole('img', { name: /Evolução de carga em Supino inclinado/ })).toBeInTheDocument();
@@ -80,7 +91,8 @@ describe('relatório de evolução', () => {
     const user = userEvent.setup();
 
     render(<MemoryRouter><EvolutionReport mode="PERSONAL" /></MemoryRouter>);
-    const subjectSelect = await screen.findByRole('combobox', { name: 'Visualizar evolução de' });
+    const subjectSelect = await screen.findByRole('combobox', { name: 'Histórico de' });
+    await waitFor(() => expect(subjectSelect).toBeEnabled());
     await user.selectOptions(subjectSelect, 'student-1');
 
     expect(await screen.findByRole('heading', { name: 'Remada baixa' })).toBeInTheDocument();
@@ -88,5 +100,39 @@ describe('relatório de evolução', () => {
     await Promise.resolve();
     expect(screen.getByRole('heading', { name: 'Remada baixa' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Supino inclinado' })).not.toBeInTheDocument();
+  });
+
+  it('combina filtros e recarrega os dados depois que o personal remove uma sessão do aluno', async () => {
+    let removed = false;
+    vi.mocked(api.get).mockImplementation(async (url) => ({
+      data: url === '/students/list-all'
+        ? [{ id: 'student-1', name: 'Ana' }]
+        : { ...report, history: removed ? [] : report.history },
+    }) as never);
+    vi.mocked(api.delete).mockImplementation(async () => {
+      removed = true;
+      return { status: 204 } as never;
+    });
+    const user = userEvent.setup();
+    render(<MemoryRouter><EvolutionReport mode="PERSONAL" /></MemoryRouter>);
+
+    const subjectSelect = screen.getByRole('combobox', { name: 'Histórico de' });
+    await waitFor(() => expect(subjectSelect).toBeEnabled());
+    await user.selectOptions(subjectSelect, 'student-1');
+    await screen.findByRole('button', { name: /Remover execução/ });
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Treino executado' }), 't1');
+    const exerciseSelect = screen.getByRole('combobox', { name: 'Exercício' });
+    await waitFor(() => expect(exerciseSelect).toBeEnabled());
+    await user.selectOptions(exerciseSelect, 'exercise-1');
+    const params = { student_id: 'student-1', training_id: 't1', exercise_id: 'exercise-1' };
+    await waitFor(() => expect(api.get).toHaveBeenLastCalledWith('/reports/evolution', expect.objectContaining({ params })));
+
+    await user.click(await screen.findByRole('button', { name: /Remover execução/ }));
+    expect(screen.getByRole('dialog', { name: 'Remover este treino?' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Remover treino' }));
+
+    expect(api.delete).toHaveBeenCalledWith('/reports/executions/p2', { params: { student_id: 'student-1' } });
+    expect(await screen.findByText('Treino removido do histórico.')).toBeInTheDocument();
+    expect(await screen.findByText('Nenhuma sessão para estes filtros')).toBeInTheDocument();
   });
 });
