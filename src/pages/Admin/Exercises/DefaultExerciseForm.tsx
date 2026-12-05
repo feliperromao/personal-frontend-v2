@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { yupResolver } from '@hookform/resolvers/yup';
-import { Alert, Grid, MenuItem, TextField } from '@mui/material';
+import { Alert, FormControlLabel, Grid, MenuItem, Switch, TextField } from '@mui/material';
 import { Controller, useForm } from 'react-hook-form';
 import * as yup from 'yup';
 import Modal from '../../../components/Modal';
 import { getExerciseCategory } from '../../../domain/exerciseCatalog';
-import { DefaultExercise, DefaultExerciseInput, exerciseCategories } from '../../../domain/types';
+import { AdminDefaultExercise, DefaultExerciseInput, exerciseCategories } from '../../../domain/types';
 
 interface Props {
-  exercise: DefaultExercise | null;
+  exercise: AdminDefaultExercise | null;
   onClose: () => void;
   onSubmit: (values: DefaultExerciseInput) => Promise<void>;
 }
@@ -18,6 +18,7 @@ const schema: yup.ObjectSchema<DefaultExerciseInput> = yup.object({
   type: yup.string().required('Selecione o grupo muscular.'),
   instructions: yup.string().trim().defined(),
   video: yup.string().trim().matches(/^https?:\/\/\S+$/i, { excludeEmptyString: true, message: 'Informe uma URL que comece com http:// ou https://.' }).defined(),
+  active: yup.boolean().defined(),
 });
 
 export default function DefaultExerciseForm({ exercise, onClose, onSubmit }: Props) {
@@ -29,6 +30,7 @@ export default function DefaultExerciseForm({ exercise, onClose, onSubmit }: Pro
       type: getExerciseCategory(exercise?.type ?? '')?.name ?? '',
       instructions: exercise?.instructions ?? '',
       video: exercise?.video ?? '',
+      active: exercise?.active ?? true,
     },
   });
 
@@ -70,6 +72,16 @@ export default function DefaultExerciseForm({ exercise, onClose, onSubmit }: Pro
         <Grid item xs={12}>
           <Controller name="video" control={control} render={({ field: { ref, ...field } }) => (
             <TextField {...field} inputRef={ref} label="URL do vídeo (opcional)" type="url" fullWidth error={Boolean(errors.video)} helperText={errors.video?.message} />
+          )} />
+        </Grid>
+        <Grid item xs={12}>
+          <Controller name="active" control={control} render={({ field }) => (
+            <FormControlLabel
+              sx={{ m: 0, minHeight: 44, '&:has(input:focus-visible)': { outline: '2px solid', outlineColor: 'info.main', borderRadius: 1 } }}
+              control={<Switch checked={field.value} onChange={(_, checked) => field.onChange(checked)} onBlur={field.onBlur} inputRef={field.ref} inputProps={{ role: 'switch' }} />}
+              label="Disponível nas fichas de treino"
+              disabled={isSubmitting}
+            />
           )} />
         </Grid>
       </Grid>

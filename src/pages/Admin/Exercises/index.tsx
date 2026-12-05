@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Add, DeleteOutline, EditOutlined, Replay } from '@mui/icons-material';
-import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Paper, Skeleton, Stack, Typography, useMediaQuery, useTheme } from '@mui/material';
+import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, FormControlLabel, Paper, Skeleton, Stack, Switch, Typography, useMediaQuery, useTheme } from '@mui/material';
 import { DataGrid, GridActionsCellItem, GridColDef } from '@mui/x-data-grid';
 import { handleOpenNotification, SNACKBAR_TYPES } from '../../../components/MySnackbar';
 import Template from '../../../components/Template';
 import ItemsMenu from '../../../components/table/ItemsMenu';
 import { filterExercises, getExerciseCategory } from '../../../domain/exerciseCatalog';
-import { DefaultExercise, DefaultExerciseInput } from '../../../domain/types';
+import { AdminDefaultExercise, DefaultExerciseInput } from '../../../domain/types';
 import api from '../../@shared/api';
 import ExerciseFilters from '../../Exercises/ExerciseFilters';
 import DefaultExerciseForm from './DefaultExerciseForm';
@@ -16,13 +16,15 @@ const URL = '/admin/exercises';
 export default function AdminExercises() {
   const theme = useTheme();
   const mobile = useMediaQuery(theme.breakpoints.down('md'));
-  const [exercises, setExercises] = useState<DefaultExercise[]>([]);
+  const [exercises, setExercises] = useState<AdminDefaultExercise[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [search, setSearch] = useState('');
   const [group, setGroup] = useState('');
-  const [editor, setEditor] = useState<DefaultExercise | null>();
-  const [deleting, setDeleting] = useState<DefaultExercise>();
+  const [editor, setEditor] = useState<AdminDefaultExercise | null>();
+  const [statusPending, setStatusPending] = useState<string[]>([]);
+  const [statusError, setStatusError] = useState<string>();
+  const [deleting, setDeleting] = useState<AdminDefaultExercise>();
   const [deletePending, setDeletePending] = useState(false);
   const [deleteError, setDeleteError] = useState(false);
 
@@ -30,7 +32,7 @@ export default function AdminExercises() {
     setLoading(true);
     setLoadError(false);
     try {
-      const { data } = await api.get<DefaultExercise[]>(URL);
+      const { data } = await api.get<AdminDefaultExercise[]>(URL);
       setExercises(data);
     } catch {
       setLoadError(true);
@@ -41,12 +43,25 @@ export default function AdminExercises() {
 
   useEffect(() => { void loadExercises(); }, [loadExercises]);
 
-  const save = async (values: DefaultExerciseInput) => {
-    if (editor) await api.put(`${URL}/${editor.id}`, values);
-    else await api.post(URL, values);
+  const save = async ({ active, ...values }: DefaultExerciseInput) => {
+    if (editor) await api.put(`${URL}/${editor.id}`, { ...values, ...(active !== editor.active ? { active } : {}) });
+    else await api.post(URL, { ...values, active });
     handleOpenNotification(editor ? 'Exercício padrão atualizado.' : 'Exercício padrão cadastrado.', SNACKBAR_TYPES.success);
     setEditor(undefined);
     await loadExercises();
+  };
+
+  const updateStatus = async (exercise: AdminDefaultExercise, active: boolean) => {
+    setStatusPending((current) => [...current, exercise.id]);
+    setStatusError(undefined);
+    try {
+      const { data } = await api.patch<AdminDefaultExercise>(`${URL}/${exercise.id}/status`, { active });
+      setExercises((current) => current.map((item) => item.id === exercise.id ? { ...item, active: data.active } : item));
+    } catch {
+      setStatusError(exercise.name);
+    } finally {
+      setStatusPending((current) => current.filter((id) => id !== exercise.id));
+    }
   };
 
   const remove = async () => {
@@ -65,14 +80,33 @@ export default function AdminExercises() {
     }
   };
 
-  const requestDelete = (exercise: DefaultExercise) => {
+  const requestDelete = (exercise: AdminDefaultExercise) => {
     setDeleteError(false);
     setDeleting(exercise);
   };
-  const categoryLabel = (exercise: DefaultExercise) => getExerciseCategory(exercise.type)?.type || exercise.type || 'A definir';
-  const columns: GridColDef<DefaultExercise>[] = [
+  const categoryLabel = (exercise: AdminDefaultExercise) => getExerciseCategory(exercise.type)?.type || exercise.type || 'A definir';
+  const renderStatus = (exercise: AdminDefaultExercise, tabIndex?: number) => (
+    <FormControlLabel
+      sx={{ m: 0, minHeight: 44, flexShrink: 0, '&:has(input:focus-visible)': { outline: '2px solid', outlineColor: 'info.main', borderRadius: 1 } }}
+      control={(
+        <Switch
+          checked={exercise.active}
+          disabled={statusPending.includes(exercise.id)}
+          onChange={(_, checked) => void updateStatus(exercise, checked)}
+          onKeyDown={(event) => { if (event.key === ' ') event.stopPropagation(); }}
+          inputProps={{ role: 'switch', 'aria-label': `Disponível nas fichas de treino: ${exercise.name}`, tabIndex }}
+        />
+      )}
+      label={<Typography variant="body2" color="text.secondary" sx={{ minWidth: 36 }}>{exercise.active ? 'Ativo' : 'Inativo'}</Typography>}
+    />
+  );
+  const columns: GridColDef<AdminDefaultExercise>[] = [
     { field: 'name', headerName: 'Nome', flex: 2, minWidth: 160 },
     { field: 'type', headerName: 'Grupo muscular', flex: 1, minWidth: 135, valueGetter: (_, row) => categoryLabel(row) },
+    {
+      field: 'active', headerName: 'Disponível na ficha', width: 155, sortable: false, filterable: false,
+      renderCell: ({ row, tabIndex }) => renderStatus(row, tabIndex),
+    },
     {
       field: 'actions', type: 'actions', headerName: 'Ações', width: 80,
       getActions: ({ row }) => [
@@ -89,13 +123,18 @@ export default function AdminExercises() {
         <Stack direction={{ xs: 'column', sm: 'row' }} alignItems={{ sm: 'end' }} justifyContent="space-between" gap={2}>
           <Box>
             <Typography component="h2" variant="h2">Exercícios padrão</Typography>
-            <Typography color="text.secondary" sx={{ mt: 1 }}>Disponíveis para todos os personals ao montar uma ficha de treino.</Typography>
+            <Typography color="text.secondary" sx={{ mt: 1 }}>Exercícios ativos aparecem na seleção das fichas de treino.</Typography>
           </Box>
           <Button variant="contained" startIcon={<Add />} onClick={() => setEditor(null)} sx={{ flexShrink: 0 }}>Cadastrar exercício</Button>
         </Stack>
 
         <ExerciseFilters search={search} group={group} onSearch={setSearch} onGroup={setGroup} />
 
+        {statusError && (
+          <Alert severity="error" onClose={() => setStatusError(undefined)}>
+            Não foi possível alterar a disponibilidade de {statusError}. Tente novamente.
+          </Alert>
+        )}
         {loadError ? (
           <Alert severity="error" action={<Button color="inherit" startIcon={<Replay />} onClick={loadExercises}>Tentar novamente</Button>}>
             Não foi possível carregar os exercícios padrão.
@@ -114,10 +153,11 @@ export default function AdminExercises() {
             {visibleExercises.map((exercise) => (
               <Paper key={exercise.id} component="li" sx={{ p: 2, border: 1, borderColor: 'divider' }}>
                 <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1}>
-                  <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                  <Box sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
                     <Typography component="h3" variant="h5">{exercise.name}</Typography>
                     <Typography color="text.secondary">{categoryLabel(exercise)}</Typography>
                   </Box>
+                  {renderStatus(exercise)}
                   <ItemsMenu
                     rowId={exercise.id}
                     label={`Ações de ${exercise.name}`}
