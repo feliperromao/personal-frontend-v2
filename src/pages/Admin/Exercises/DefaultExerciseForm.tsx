@@ -17,7 +17,9 @@ interface Props {
 
 type ExerciseFields = Omit<DefaultExerciseInput, 'videoFile' | 'removeVideo'>;
 
-const maxVideoBytes = 50 * 1024 * 1024;
+const maxVideoMegabytes = 20;
+const maxVideoBytes = maxVideoMegabytes * 1024 * 1024;
+const videoSizeError = `O vídeo deve ter até ${maxVideoMegabytes} MB.`;
 const schema: yup.ObjectSchema<ExerciseFields> = yup.object({
   name: yup.string().trim().required('Informe o nome.').min(3, 'Informe pelo menos 3 caracteres.'),
   type: yup.string().required('Selecione o grupo muscular.'),
@@ -56,7 +58,7 @@ export default function DefaultExerciseForm({ exercise, onClose, onSubmit }: Pro
       if (isAxiosError<{ message?: string }>(error)) {
         const { status, data } = error.response ?? {};
         if (status === 413) {
-          setVideoError('O vídeo deve ter até 50 MB.');
+          setVideoError(videoSizeError);
           return;
         }
         if ((status === 400 || status === 503) && typeof data?.message === 'string') {
@@ -77,7 +79,7 @@ export default function DefaultExerciseForm({ exercise, onClose, onSubmit }: Pro
       return;
     }
     if (file.size > maxVideoBytes) {
-      setVideoError('O vídeo deve ter até 50 MB.');
+      setVideoError(videoSizeError);
       return;
     }
     setVideoError('');
@@ -109,7 +111,7 @@ export default function DefaultExerciseForm({ exercise, onClose, onSubmit }: Pro
         <Grid item xs={12}>
           <Stack spacing={0.75}>
             <Typography fontWeight={700}>Vídeo (opcional)</Typography>
-            <Typography id={videoHelpId} variant="body2" color="text.secondary">MP4 de até 50 MB.</Typography>
+            <Typography id={videoHelpId} variant="body2" color="text.secondary">MP4 de até {maxVideoMegabytes} MB.</Typography>
             <input
               ref={fileInput}
               type="file"
