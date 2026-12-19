@@ -19,7 +19,6 @@ describe('payload do formulário de exercício', () => {
       name: 'Supino inclinado',
       type: 'CHEST',
       instructions: 'Controle a descida.',
-      video: 'https://example.com/supino',
       rest: 30,
       series: 4,
     });

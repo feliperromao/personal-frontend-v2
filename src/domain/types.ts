@@ -81,14 +81,17 @@ export interface ExerciseInput {
   name: string;
   type: string;
   instructions: string;
-  video: string;
   rest: number;
   series: number;
 }
 
 export type DefaultExercise = Pick<Exercise, 'id' | 'name' | 'type' | 'instructions' | 'video'>;
 export type AdminDefaultExercise = DefaultExercise & { active: boolean };
-export type DefaultExerciseInput = Pick<ExerciseInput, 'name' | 'type' | 'instructions' | 'video'> & { active: boolean };
+export type DefaultExerciseInput = Pick<ExerciseInput, 'name' | 'type' | 'instructions'> & {
+  active: boolean;
+  videoFile?: File;
+  removeVideo?: boolean;
+};
 
 export interface ExerciseGroup {
   id: string;

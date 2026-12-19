@@ -1,5 +1,6 @@
 import { Search } from '@mui/icons-material';
 import { InputAdornment, MenuItem, Stack, TextField } from '@mui/material';
+import type { ReactNode } from 'react';
 import { exerciseCategories } from '../../domain/types';
 
 interface Props {
@@ -7,9 +8,10 @@ interface Props {
   group: string;
   onSearch: (value: string) => void;
   onGroup: (value: string) => void;
+  children?: ReactNode;
 }
 
-export default function ExerciseFilters({ search, group, onSearch, onGroup }: Props) {
+export default function ExerciseFilters({ search, group, onSearch, onGroup, children }: Props) {
   return (
     <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
       <TextField
@@ -33,6 +35,7 @@ export default function ExerciseFilters({ search, group, onSearch, onGroup }: Pr
         <MenuItem value="">Todos os grupos</MenuItem>
         {exerciseCategories.map((category) => <MenuItem key={category.name} value={category.name}>{category.type}</MenuItem>)}
       </TextField>
+      {children}
     </Stack>
   );
 }

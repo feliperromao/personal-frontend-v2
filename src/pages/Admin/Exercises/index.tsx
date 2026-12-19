@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Add, DeleteOutline, EditOutlined, Replay } from '@mui/icons-material';
-import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, FormControlLabel, Paper, Skeleton, Stack, Switch, Typography, useMediaQuery, useTheme } from '@mui/material';
+import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, FormControlLabel, MenuItem, Paper, Skeleton, Stack, Switch, TextField, Typography, useMediaQuery, useTheme } from '@mui/material';
 import { DataGrid, GridActionsCellItem, GridColDef } from '@mui/x-data-grid';
 import { handleOpenNotification, SNACKBAR_TYPES } from '../../../components/MySnackbar';
 import Template from '../../../components/Template';
@@ -12,6 +12,7 @@ import ExerciseFilters from '../../Exercises/ExerciseFilters';
 import DefaultExerciseForm from './DefaultExerciseForm';
 
 const URL = '/admin/exercises';
+type StatusFilter = 'all' | 'active' | 'inactive';
 
 export default function AdminExercises() {
   const theme = useTheme();
@@ -21,6 +22,7 @@ export default function AdminExercises() {
   const [loadError, setLoadError] = useState(false);
   const [search, setSearch] = useState('');
   const [group, setGroup] = useState('');
+  const [status, setStatus] = useState<StatusFilter>('all');
   const [editor, setEditor] = useState<AdminDefaultExercise | null>();
   const [statusPending, setStatusPending] = useState<string[]>([]);
   const [statusError, setStatusError] = useState<string>();
@@ -43,9 +45,21 @@ export default function AdminExercises() {
 
   useEffect(() => { void loadExercises(); }, [loadExercises]);
 
-  const save = async ({ active, ...values }: DefaultExerciseInput) => {
-    if (editor) await api.put(`${URL}/${editor.id}`, { ...values, ...(active !== editor.active ? { active } : {}) });
-    else await api.post(URL, { ...values, active });
+  const save = async ({ active, videoFile, removeVideo, ...values }: DefaultExerciseInput) => {
+    const fields = { ...values, ...(!editor || active !== editor.active ? { active } : {}) };
+    let payload: FormData | (typeof fields & { remove_video?: boolean }) = fields;
+    if (videoFile) {
+      const form = new FormData();
+      for (const [name, value] of Object.entries(fields)) form.append(name, String(value));
+      form.append('video', videoFile);
+      payload = form;
+    } else if (removeVideo) {
+      payload = { ...fields, remove_video: true };
+    }
+
+    const config = videoFile ? { timeout: 5 * 60_000 } : undefined;
+    if (editor) await api.put(`${URL}/${editor.id}`, payload, config);
+    else await api.post(URL, payload, config);
     handleOpenNotification(editor ? 'Exercício padrão atualizado.' : 'Exercício padrão cadastrado.', SNACKBAR_TYPES.success);
     setEditor(undefined);
     await loadExercises();
@@ -115,7 +129,9 @@ export default function AdminExercises() {
       ],
     },
   ];
-  const visibleExercises = filterExercises(exercises, search, group);
+  const visibleExercises = filterExercises(exercises, search, group).filter(
+    (exercise) => status === 'all' || exercise.active === (status === 'active'),
+  );
 
   return (
     <Template pageName="Administração" type="ADMIN">
@@ -128,7 +144,21 @@ export default function AdminExercises() {
           <Button variant="contained" startIcon={<Add />} onClick={() => setEditor(null)} sx={{ flexShrink: 0 }}>Cadastrar exercício</Button>
         </Stack>
 
-        <ExerciseFilters search={search} group={group} onSearch={setSearch} onGroup={setGroup} />
+        <ExerciseFilters search={search} group={group} onSearch={setSearch} onGroup={setGroup}>
+          <TextField
+            id="exercise-status-filter"
+            select
+            label="Status"
+            size="small"
+            value={status}
+            onChange={(event) => setStatus(event.target.value as StatusFilter)}
+            sx={{ width: { xs: '100%', sm: 152 }, '& .MuiInputBase-root': { minHeight: 44, bgcolor: 'background.paper' } }}
+          >
+            <MenuItem value="all">Todos</MenuItem>
+            <MenuItem value="active">Ativos</MenuItem>
+            <MenuItem value="inactive">Inativos</MenuItem>
+          </TextField>
+        </ExerciseFilters>
 
         {statusError && (
           <Alert severity="error" onClose={() => setStatusError(undefined)}>
@@ -146,7 +176,7 @@ export default function AdminExercises() {
         ) : !visibleExercises.length ? (
           <Paper sx={{ p: 3, border: 1, borderColor: 'divider' }}>
             <Typography component="h3" variant="h5">{exercises.length ? 'Nenhum exercício encontrado' : 'Nenhum exercício padrão cadastrado'}</Typography>
-            <Typography color="text.secondary" sx={{ mt: 0.5 }}>{exercises.length ? 'Tente outro nome ou grupo muscular.' : 'Cadastre um exercício para disponibilizá-lo aos personals.'}</Typography>
+            <Typography color="text.secondary" sx={{ mt: 0.5 }}>{exercises.length ? 'Altere a busca ou os filtros para ver mais exercícios.' : 'Cadastre um exercício para disponibilizá-lo aos personals.'}</Typography>
           </Paper>
         ) : mobile ? (
           <Stack spacing={1.5} component="ul" sx={{ m: 0, p: 0, listStyle: 'none' }}>
