@@ -234,6 +234,11 @@ export default function ActiveExercise({ mode = 'STUDENT' }: ActiveExerciseProps
                       <Box minWidth={0}>
                         <Typography id={`combination-exercise-${item.id}`} variant="h4">{item.name}</Typography>
                         <Typography color="text.secondary" sx={{ mt: 0.25 }}>{item.instructions || 'Sem instruções adicionais.'}</Typography>
+                        {item.load_progression === true && (
+                          <Typography id={`load-progression-${item.id}`} variant="body2" fontWeight={700} sx={{ mt: 0.5 }}>
+                            Progressão de carga
+                          </Typography>
+                        )}
                       </Box>
                     </Box>
                     <Box sx={{ mt: 2, display: 'grid', gridTemplateColumns: { xs: 'minmax(0,1fr)', sm: 'minmax(0,1fr) auto' }, gap: 2, alignItems: 'end' }}>
@@ -243,7 +248,11 @@ export default function ActiveExercise({ mode = 'STUDENT' }: ActiveExerciseProps
                         onChange={(event) => updateSeriesLoad(item.id, event.target.value)}
                         type="number"
                         disabled={savingSeries || allSeriesDone}
-                        inputProps={{ min: 0, step: 0.5, inputMode: 'decimal', 'aria-label': `Carga de ${item.name} em quilogramas` }}
+                        inputProps={{
+                          min: 0, step: 0.5, inputMode: 'decimal',
+                          'aria-label': `Carga de ${item.name} em quilogramas`,
+                          'aria-describedby': item.load_progression === true ? `load-progression-${item.id}` : undefined,
+                        }}
                         InputProps={{ endAdornment: <InputAdornment position="end">kg</InputAdornment> }}
                       />
                       <Stack direction="row" spacing={1}>
@@ -259,13 +268,22 @@ export default function ActiveExercise({ mode = 'STUDENT' }: ActiveExerciseProps
               <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', borderBottom: `1px solid ${tokens.color.line}` }}>
                 <Box sx={{ py: 2, pr: 2, borderRight: `1px solid ${tokens.color.line}` }}>
                   <Typography fontWeight={650} sx={{ mb: 0.5 }}>Carga desta série</Typography>
+                  {exercise.load_progression === true && (
+                    <Typography id={`load-progression-${exercise.id}`} variant="body2" fontWeight={700} sx={{ mb: 0.5 }}>
+                      Progressão de carga
+                    </Typography>
+                  )}
                   <TextField
                     value={seriesLoads[exercise.id] || '0'}
                     onChange={(event) => updateSeriesLoad(exercise.id, event.target.value)}
                     type="number"
                     variant="standard"
                     disabled={savingSeries || allSeriesDone}
-                    inputProps={{ min: 0, step: 0.5, inputMode: 'decimal', 'aria-label': 'Carga da série em quilogramas' }}
+                    inputProps={{
+                      min: 0, step: 0.5, inputMode: 'decimal',
+                      'aria-label': 'Carga da série em quilogramas',
+                      'aria-describedby': exercise.load_progression === true ? `load-progression-${exercise.id}` : undefined,
+                    }}
                     InputProps={{ endAdornment: <InputAdornment position="end">kg</InputAdornment> }}
                     sx={{
                       width: '100%',

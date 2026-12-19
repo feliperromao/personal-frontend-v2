@@ -19,17 +19,16 @@ interface PersonalExercisesPage {
 }
 
 interface Props {
-  isOpen: boolean;
   selected: Exercise[];
   handleClose: () => void;
   addExercise: (exercise: Exercise) => void;
   removeExercise: (id: string) => void;
 }
 
-export default function SelectExercises({ isOpen, selected, handleClose, addExercise, removeExercise }: Props) {
+export default function SelectExercises({ selected, handleClose, addExercise, removeExercise }: Props) {
   const theme = useTheme();
   const mobile = useMediaQuery(theme.breakpoints.down('sm'));
-  const [source, setSource] = useState<'personal' | 'catalog'>('personal');
+  const [source, setSource] = useState<'personal' | 'catalog'>('catalog');
   const [personalExercises, setPersonalExercises] = useState<Exercise[]>([]);
   const [catalog, setCatalog] = useState<DefaultExercise[] | null>(null);
   const [page, setPage] = useState(1);
@@ -45,11 +44,7 @@ export default function SelectExercises({ isOpen, selected, handleClose, addExer
   const selectedIds = new Set(selected.map((exercise) => exercise.id));
 
   useEffect(() => {
-    if (!isOpen) setCatalog(null);
-  }, [isOpen]);
-
-  useEffect(() => {
-    if (!isOpen || source !== 'personal') return;
+    if (source !== 'personal') return;
     const controller = new AbortController();
     setLoading(true);
     setLoadError(false);
@@ -72,10 +67,10 @@ export default function SelectExercises({ isOpen, selected, handleClose, addExer
 
     void load();
     return () => controller.abort();
-  }, [isOpen, source, page, search, group, refresh]);
+  }, [source, page, search, group, refresh]);
 
   useEffect(() => {
-    if (!isOpen || source !== 'catalog' || catalog !== null) return;
+    if (source !== 'catalog' || catalog !== null) return;
     const controller = new AbortController();
     setLoading(true);
     setLoadError(false);
@@ -94,7 +89,7 @@ export default function SelectExercises({ isOpen, selected, handleClose, addExer
 
     void load();
     return () => controller.abort();
-  }, [isOpen, source, catalog, refresh]);
+  }, [source, catalog, refresh]);
 
   const catalogItems = source === 'catalog' ? filterExercises(catalog ?? [], search, group) : [];
   const rows: DefaultExercise[] = source === 'catalog' ? catalogItems.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) : personalExercises;
@@ -115,7 +110,7 @@ export default function SelectExercises({ isOpen, selected, handleClose, addExer
       fullScreen={mobile}
       fullWidth
       maxWidth="sm"
-      open={isOpen}
+      open
       onClose={handleClose}
       aria-labelledby={`${id}-title`}
       PaperProps={{ sx: { borderRadius: { xs: 0, sm: 2 } } }}
@@ -127,8 +122,8 @@ export default function SelectExercises({ isOpen, selected, handleClose, addExer
             <Typography variant="h5" component="h2" id={`${id}-title`}>Adicionar exercícios</Typography>
           </Stack>
           <Tabs value={source} onChange={(_, value) => { setSource(value); setPage(1); }} aria-label="Origem dos exercícios" variant="fullWidth" sx={{ maxWidth: 420 }}>
-            <Tab value="personal" label="Meus exercícios" id={`${id}-personal`} aria-controls={`${id}-panel`} />
             <Tab value="catalog" label="Exercícios padrão" id={`${id}-catalog`} aria-controls={`${id}-panel`} />
+            <Tab value="personal" label="Meus exercícios" id={`${id}-personal`} aria-controls={`${id}-panel`} />
           </Tabs>
         </Box>
       </Box>
@@ -157,7 +152,7 @@ export default function SelectExercises({ isOpen, selected, handleClose, addExer
                 <ListItem key={exercise.id} disableGutters divider sx={{ gap: 1.5, py: 1 }}>
                   <ListItemText
                     primary={exercise.name}
-                    secondary={[category, exercise.instructions].filter(Boolean).join(' · ') || undefined}
+                    secondary={category}
                     sx={{ minWidth: 0, overflowWrap: 'anywhere', '& .MuiListItemText-primary': { fontWeight: 750 } }}
                   />
                   <Button
@@ -193,7 +188,8 @@ export default function SelectExercises({ isOpen, selected, handleClose, addExer
       <ExerciseForm isOpen={showExerciseForm} onSubmit={handleSaveExercise} handleClose={() => setShowExerciseForm(false)} />
       {configuring && (
         <ExercisePrescriptionForm name={configuring.name} onClose={() => setConfiguring(undefined)} onSubmit={(values) => {
-          addExercise({ ...configuring, ...values, personal_id: '' });
+          const { id, name, type, video } = configuring;
+          addExercise({ id, name, type, video, ...values, personal_id: '' });
           setConfiguring(undefined);
         }} />
       )}

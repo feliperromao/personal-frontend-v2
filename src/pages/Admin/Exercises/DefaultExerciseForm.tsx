@@ -23,7 +23,6 @@ const videoSizeError = `O vídeo deve ter até ${maxVideoMegabytes} MB.`;
 const schema: yup.ObjectSchema<ExerciseFields> = yup.object({
   name: yup.string().trim().required('Informe o nome.').min(3, 'Informe pelo menos 3 caracteres.'),
   type: yup.string().required('Selecione o grupo muscular.'),
-  instructions: yup.string().trim().defined(),
   active: yup.boolean().defined(),
 });
 
@@ -39,7 +38,6 @@ export default function DefaultExerciseForm({ exercise, onClose, onSubmit }: Pro
     defaultValues: {
       name: exercise?.name ?? '',
       type: getExerciseCategory(exercise?.type ?? '')?.name ?? '',
-      instructions: exercise?.instructions ?? '',
       active: exercise?.active ?? true,
     },
   });
@@ -101,11 +99,6 @@ export default function DefaultExerciseForm({ exercise, onClose, onSubmit }: Pro
             <TextField {...field} inputRef={ref} select label="Grupo muscular" required fullWidth error={Boolean(errors.type)} helperText={errors.type?.message}>
               {exerciseCategories.map((category) => <MenuItem key={category.name} value={category.name}>{category.type}</MenuItem>)}
             </TextField>
-          )} />
-        </Grid>
-        <Grid item xs={12}>
-          <Controller name="instructions" control={control} render={({ field }) => (
-            <TextField {...field} label="Instruções (opcional)" multiline minRows={3} fullWidth />
           )} />
         </Grid>
         <Grid item xs={12}>

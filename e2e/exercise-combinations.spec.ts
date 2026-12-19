@@ -40,6 +40,7 @@ test('personal combina exercícios e salva o descanso do bloco', async ({ page }
   await form.getByLabel('Nome do treino').fill('Braços combinado');
   await form.getByRole('button', { name: 'Adicionar' }).click();
 
+  await page.getByRole('tab', { name: 'Meus exercícios' }).click();
   await page.getByRole('button', { name: /Rosca direta/ }).click();
   await page.getByRole('button', { name: /Rosca martelo/ }).click();
   await page.getByRole('button', { name: 'Fechar seletor de exercícios' }).click();
@@ -65,7 +66,7 @@ test('aluno conclui uma rodada combinada com cargas independentes', async ({ pag
     localStorage.setItem('user', JSON.stringify({ id: 's1', name: 'Ana Aluna', email: 'ana@example.com', type: 'STUDENT' }));
   });
   const group = { id: 'g1', exercise_ids: ['e1', 'e2'], series: 3, rest: 75 };
-  const current = { id: 'p1', training_id: 't1', name: 'Braços', exercises: exercises.slice(0, 2), exercise_groups: [group], completed_series: [], last_loads: { e1: 10, e2: 8 } };
+  const current = { id: 'p1', training_id: 't1', name: 'Braços', exercises: [{ ...exercises[0], load_progression: true }, exercises[1]], exercise_groups: [group], completed_series: [], last_loads: { e1: 10, e2: 8 } };
   const training = { id: 't1', name: 'Braços', show_to_student: true, student_id: 's1', exercises: exercises.slice(0, 2), exercise_groups: [group] };
   let savedPayload: any;
   await page.route('**/training-progress/current', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(current) }));
@@ -82,6 +83,8 @@ test('aluno conclui uma rodada combinada com cargas independentes', async ({ pag
   await page.goto('/my-workouts/t1/exercises/e1');
   await expect(page.getByRole('heading', { name: 'Série combinada' })).toBeVisible();
   await expect(page.getByText('Faça todos na ordem abaixo, sem pausa. O descanso começa somente depois do último.')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Rosca direta' }).getByText('Progressão de carga')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Rosca martelo' }).getByText('Progressão de carga')).toHaveCount(0);
   await page.getByRole('spinbutton', { name: 'Carga de Rosca direta em quilogramas' }).fill('12');
   await page.getByRole('spinbutton', { name: 'Carga de Rosca martelo em quilogramas' }).fill('9');
   await page.getByRole('button', { name: 'Concluir série combinada' }).click();

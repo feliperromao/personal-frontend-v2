@@ -165,8 +165,13 @@ export default function TrainingForm({ training, isOpen, students = noStudents, 
                   {block.exercises.map((exercise, exerciseIndex) => (
                     <Box key={exercise.id} sx={{ py: 1.5, display: 'grid', gridTemplateColumns: '36px minmax(0,1fr) auto', gap: 1.5, alignItems: 'center' }}>
                       <Box sx={{ width: 32, height: 32, borderRadius: '50%', bgcolor: 'primary.main', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 800 }}>{exerciseIndex + 1}</Box>
-                      <Box minWidth={0}><Typography fontWeight={750} sx={{ overflowWrap: 'anywhere' }}>{exercise.name}</Typography><Typography variant="body2" color="text.secondary" noWrap>{exercise.instructions || 'Sem orientação adicional'}</Typography></Box>
-                      <IconButton aria-label={`Remover ${exercise.name}`} color="error" onClick={() => remove(exercise.id)}><Delete /></IconButton>
+                      <Box minWidth={0}><Typography fontWeight={750} sx={{ overflowWrap: 'anywhere' }}>{exercise.name}</Typography><Typography variant="body2" color="text.secondary" noWrap>{exercise.instructions || 'Sem orientação adicional'}</Typography>
+                        {exercise.load_progression && <Typography variant="body2" color="text.secondary">Progressão de carga</Typography>}
+                      </Box>
+                      <Stack direction="row">
+                        {exercise.personal_id === '' && <IconButton aria-label={`Editar ${exercise.name} na ficha`} onClick={() => setEditingExercise(exercise)}><EditOutlined /></IconButton>}
+                        <IconButton aria-label={`Remover ${exercise.name}`} color="error" onClick={() => remove(exercise.id)}><Delete /></IconButton>
+                      </Stack>
                     </Box>
                   ))}
                 </Stack>
@@ -181,9 +186,14 @@ export default function TrainingForm({ training, isOpen, students = noStudents, 
                 <Paper key={exercise.id} sx={{ p: 2, border: `1px solid ${tokens.color.line}`, display: 'grid', gridTemplateColumns: { xs: '44px minmax(0,1fr)', sm: '44px 44px minmax(0,1fr) auto' }, gap: 1.25, alignItems: 'center' }}>
                   <Checkbox checked={selectedForCombination.includes(exercise.id)} onChange={() => toggleCombinationSelection(exercise.id)} inputProps={{ 'aria-label': `Selecionar ${exercise.name} para combinar` }} />
                   <Box sx={{ width: 40, height: 40, borderRadius: '50%', bgcolor: 'primary.main', color: '#fff', display: { xs: 'none', sm: 'grid' }, placeItems: 'center', fontWeight: 800 }}>{index + 1}</Box>
-                  <Box minWidth={0}><Typography fontWeight={750} sx={{ overflowWrap: 'anywhere' }}>{exercise.name}</Typography><Typography variant="body2" color="text.secondary" noWrap>{exercise.personal_id === '' || !exercise.instructions ? `${exercise.series} séries · ${exercise.rest}s de descanso` : exercise.instructions}</Typography></Box>
+                  <Box minWidth={0}>
+                    <Typography fontWeight={750} sx={{ overflowWrap: 'anywhere' }}>{exercise.name}</Typography>
+                    <Typography variant="body2" color="text.secondary" noWrap>{exercise.personal_id === '' || !exercise.instructions ? `${exercise.series} séries · ${exercise.rest}s de descanso` : exercise.instructions}</Typography>
+                    {exercise.personal_id === '' && exercise.instructions && <Typography variant="body2" color="text.secondary" noWrap>{exercise.instructions}</Typography>}
+                    {exercise.load_progression && <Typography variant="body2" color="text.secondary">Progressão de carga</Typography>}
+                  </Box>
                   <Stack direction="row" flexWrap="wrap" justifyContent="flex-end" sx={{ gridColumn: { xs: '2', sm: 'auto' } }}>
-                    {exercise.personal_id === '' && <IconButton aria-label={`Editar séries e descanso de ${exercise.name}`} onClick={() => setEditingExercise(exercise)}><EditOutlined /></IconButton>}
+                    {exercise.personal_id === '' && <IconButton aria-label={`Editar ${exercise.name} na ficha`} onClick={() => setEditingExercise(exercise)}><EditOutlined /></IconButton>}
                     <IconButton aria-label={`Mover ${exercise.name} para cima`} disabled={index === 0} onClick={() => move(index, -1)}><ArrowUpward /></IconButton>
                     <IconButton aria-label={`Mover ${exercise.name} para baixo`} disabled={index === blocks.length - 1} onClick={() => move(index, 1)}><ArrowDownward /></IconButton>
                     <IconButton aria-label={`Remover ${exercise.name}`} color="error" onClick={() => remove(exercise.id)}><Delete /></IconButton>
@@ -199,12 +209,14 @@ export default function TrainingForm({ training, isOpen, students = noStudents, 
         <Button startIcon={<Close />} onClick={close} disabled={submitting}>Cancelar</Button>
         <Button type="submit" variant="contained" startIcon={<Save />} disabled={submitting}>{submitting ? 'Salvando…' : 'Salvar treino'}</Button>
       </DialogActions>
-      <SelectExercises isOpen={selectorOpen} handleClose={() => setSelectorOpen(false)} addExercise={(item) => {
+      {selectorOpen && <SelectExercises handleClose={() => setSelectorOpen(false)} addExercise={(item) => {
         setExercises((current) => current.some((exercise) => exercise.id === item.id) ? current : [...current, item]);
         setDirty(true);
-      }} selected={exercises} removeExercise={remove} />
+      }} selected={exercises} removeExercise={remove} />}
       {editingExercise && (
-        <ExercisePrescriptionForm name={editingExercise.name} initial={editingExercise} onClose={() => setEditingExercise(undefined)} onSubmit={(values) => {
+        <ExercisePrescriptionForm name={editingExercise.name} initial={editingExercise}
+          inCombination={groups.some((group) => group.exercise_ids.includes(editingExercise.id))}
+          onClose={() => setEditingExercise(undefined)} onSubmit={(values) => {
           setExercises((current) => current.map((exercise) => exercise.id === editingExercise.id ? { ...exercise, ...values } : exercise));
           setDirty(true);
           setEditingExercise(undefined);

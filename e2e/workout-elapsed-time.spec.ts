@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 
 const exercises = [
-  { id: 'e1', name: 'Supino inclinado', series: 3, rest: 60 },
-  { id: 'e2', name: 'Remada baixa', series: 3, rest: 45 },
+  { id: 'e1', name: 'Supino inclinado', series: 3, rest: 60, load_progression: true },
+  { id: 'e2', name: 'Remada baixa', series: 3, rest: 45, load_progression: false },
 ];
 
 test('atualiza o tempo do treino desde o início e mantém a contagem ao trocar de exercício', async ({ page }) => {
@@ -30,6 +30,8 @@ test('atualiza o tempo do treino desde o início e mantém a contagem ao trocar 
   }));
 
   await page.goto('/my-workouts/t1/exercises/e1');
+  await expect(page.getByText('Progressão de carga')).toBeVisible();
+  await expect(page.getByRole('spinbutton', { name: 'Carga da série em quilogramas' })).toHaveAccessibleDescription('Progressão de carga');
   const timer = page.getByRole('timer', { name: 'Tempo de treino' });
   await expect(timer).toHaveText('12:00');
   await page.clock.runFor(3000);
@@ -44,6 +46,7 @@ test('atualiza o tempo do treino desde o início e mantém a contagem ao trocar 
   await page.getByRole('button', { name: 'Fazer Remada baixa' }).click();
   await page.clock.runFor(300);
   await expect(page.getByRole('heading', { name: 'Remada baixa' })).toBeVisible();
+  await expect(page.getByText('Progressão de carga')).toHaveCount(0);
   await expect(timer).toHaveText('12:03');
 
   await page.reload();

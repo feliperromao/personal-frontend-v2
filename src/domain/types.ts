@@ -71,6 +71,7 @@ export interface Exercise {
   type: string;
   personal_id?: string;
   instructions?: string;
+  load_progression?: boolean;
   video?: string;
   rest: number;
   series: number;
@@ -85,9 +86,9 @@ export interface ExerciseInput {
   series: number;
 }
 
-export type DefaultExercise = Pick<Exercise, 'id' | 'name' | 'type' | 'instructions' | 'video'>;
+export type DefaultExercise = Pick<Exercise, 'id' | 'name' | 'type' | 'video'>;
 export type AdminDefaultExercise = DefaultExercise & { active: boolean };
-export type DefaultExerciseInput = Pick<ExerciseInput, 'name' | 'type' | 'instructions'> & {
+export type DefaultExerciseInput = Pick<ExerciseInput, 'name' | 'type'> & {
   active: boolean;
   videoFile?: File;
   removeVideo?: boolean;
