@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { ExpandLess, ExpandMore, OpenInNew, PlayCircleOutline } from '@mui/icons-material';
-import { Alert, Box, Button, Collapse, Stack, Typography } from '@mui/material';
+import { ExpandLess, ExpandMore, PlayCircleOutline } from '@mui/icons-material';
+import { Alert, Box, Button, Collapse, Typography } from '@mui/material';
 import { tokens } from '../../theme';
 
 interface VideoCardProps {
@@ -10,9 +10,9 @@ interface VideoCardProps {
 }
 
 export type VideoSource =
-  | { kind: 'iframe'; embedUrl: string; originalUrl: string; provider: string }
-  | { kind: 'file'; embedUrl: string; originalUrl: string; provider: string }
-  | { kind: 'external'; originalUrl: string; provider: string }
+  | { kind: 'iframe'; embedUrl: string; provider: string }
+  | { kind: 'file'; embedUrl: string; provider: string }
+  | { kind: 'external' }
   | { kind: 'unavailable' };
 
 const youtubeHosts = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be', 'www.youtube-nocookie.com']);
@@ -44,7 +44,6 @@ export function resolveVideoSource(rawUrl: string): VideoSource {
         return {
           kind: 'iframe',
           embedUrl: `https://www.youtube-nocookie.com/embed/${id}?rel=0`,
-          originalUrl: parsed.toString(),
           provider: 'YouTube',
         };
       }
@@ -57,7 +56,6 @@ export function resolveVideoSource(rawUrl: string): VideoSource {
         return {
           kind: 'iframe',
           embedUrl: `https://drive.google.com/file/d/${id}/preview`,
-          originalUrl: parsed.toString(),
           provider: 'Google Drive',
         };
       }
@@ -69,17 +67,16 @@ export function resolveVideoSource(rawUrl: string): VideoSource {
         return {
           kind: 'iframe',
           embedUrl: `https://player.vimeo.com/video/${id}`,
-          originalUrl: parsed.toString(),
           provider: 'Vimeo',
         };
       }
     }
 
     if (directVideoExtensions.test(parsed.pathname)) {
-      return { kind: 'file', embedUrl: parsed.toString(), originalUrl: parsed.toString(), provider: 'Arquivo de vídeo' };
+      return { kind: 'file', embedUrl: parsed.toString(), provider: 'Arquivo de vídeo' };
     }
 
-    return { kind: 'external', originalUrl: parsed.toString(), provider: hostname };
+    return { kind: 'external' };
   } catch {
     return { kind: 'unavailable' };
   }
@@ -97,16 +94,8 @@ export default function VideoCard({ url, title = 'exercício', collapsible = fal
 
   if (source.kind === 'external') {
     return (
-      <Alert
-        severity="info"
-        icon={<PlayCircleOutline />}
-        action={
-          <Button component="a" href={source.originalUrl} target="_blank" rel="noopener noreferrer" color="inherit" startIcon={<OpenInNew />}>
-            Abrir
-          </Button>
-        }
-      >
-        Este provedor não permite reprodução dentro do aplicativo. Abra o vídeo em uma nova aba.
+      <Alert severity="info" icon={<PlayCircleOutline />}>
+        O vídeo não está disponível para reprodução no aplicativo.
       </Alert>
     );
   }
@@ -138,42 +127,13 @@ export default function VideoCard({ url, title = 'exercício', collapsible = fal
           </Box>
         </Button>
       ) : (
-        <Stack direction="row" alignItems="center" justifyContent="space-between" gap={2} sx={{ mb: 1 }}>
-          <Box minWidth={0}>
-            <Typography component="h3" variant="h5">Demonstração em vídeo</Typography>
-            <Typography variant="body2" color="text.secondary">Reprodução via {source.provider}</Typography>
-          </Box>
-          <Button
-            component="a"
-            href={source.originalUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            size="small"
-            startIcon={<OpenInNew />}
-            aria-label={`Abrir vídeo de ${title} em nova aba`}
-            sx={{ flexShrink: 0 }}
-          >
-            Abrir
-          </Button>
-        </Stack>
+        <Box sx={{ mb: 1 }}>
+          <Typography component="h3" variant="h5">Demonstração em vídeo</Typography>
+          <Typography variant="body2" color="text.secondary">Reprodução via {source.provider}</Typography>
+        </Box>
       )}
       <Collapse in={expanded} timeout="auto" unmountOnExit>
         <Box id={contentId} sx={{ pt: collapsible ? 1 : 0 }}>
-          {collapsible && (
-            <Stack direction="row" justifyContent="flex-end" sx={{ mb: 1 }}>
-              <Button
-                component="a"
-                href={source.originalUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                size="small"
-                startIcon={<OpenInNew />}
-                aria-label={`Abrir vídeo de ${title} em nova aba`}
-              >
-                Abrir em nova aba
-              </Button>
-            </Stack>
-          )}
           <Box sx={{ aspectRatio: '16 / 9', bgcolor: tokens.color.ink, borderRadius: 2, overflow: 'hidden' }}>
             {source.kind === 'file' ? (
               <Box
