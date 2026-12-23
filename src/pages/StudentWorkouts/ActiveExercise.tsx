@@ -1,19 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Add, Check, Close, FormatListNumbered, Remove, SkipNext } from '@mui/icons-material';
-import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, FormControlLabel, FormLabel, IconButton, InputAdornment, Paper, Radio, RadioGroup, Stack, TextField, Typography } from '@mui/material';
+import { ArrowForward, Close, FormatListNumbered, InfoOutlined, SkipNext } from '@mui/icons-material';
+import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, FormControlLabel, FormLabel, LinearProgress, Paper, Radio, RadioGroup, Skeleton, Stack, TextField, Typography } from '@mui/material';
 import { useNavigate, useParams } from 'react-router-dom';
 import Template from '../../components/Template';
 import { FinishStatus, Training, TrainingProgress, UserRole } from '../../domain/types';
 import { getWorkoutBlockForExercise } from '../../domain/workoutBlocks';
 import { usePwa } from '../../platform/PwaContext';
-import { tokens } from '../../theme';
 import api from '../@shared/api';
 import RestCountdown from './RestCountdown';
+import SeriesLoadInput from './SeriesLoadInput';
 import VideoCard from './VideoCard';
 import WorkoutElapsedTime from './WorkoutElapsedTime';
 import WorkoutExerciseNavigator from './WorkoutExerciseNavigator';
 import useRestTimer from './useRestTimer';
-import { findNextPendingExercise, getExerciseProgress, getWorkoutProgress } from './workoutProgress';
+import { findNextPendingExercise, getWorkoutProgress } from './workoutProgress';
 import { getWorkoutRoutes } from './workoutRoutes';
 
 const statuses: Array<{ value: FinishStatus; label: string }> = [
@@ -94,8 +94,7 @@ export default function ActiveExercise({ mode = 'STUDENT' }: ActiveExerciseProps
     return () => { active = false; };
   }, [exerciseId, online, trainingId]);
 
-  const exerciseIndex = training?.exercises?.findIndex((item) => item.id === exerciseId) ?? -1;
-  const exercise = exerciseIndex >= 0 ? training?.exercises?.[exerciseIndex] : undefined;
+  const exercise = training?.exercises?.find(item => item.id === exerciseId);
   const exercises = useMemo(() => training?.exercises || [], [training?.exercises]);
   const groups = useMemo(() => training?.exercise_groups || [], [training?.exercise_groups]);
   const activeBlock = useMemo(() => getWorkoutBlockForExercise(exercises, groups, exerciseId), [exerciseId, exercises, groups]);
@@ -191,191 +190,224 @@ export default function ActiveExercise({ mode = 'STUDENT' }: ActiveExerciseProps
     finally { setFinishing(false); }
   };
 
-  const setStops = useMemo(() => Array.from({ length: totalSeries }), [totalSeries]);
+  const combination = activeBlock?.isCombination ? activeBlock : undefined;
+  const restDuration = combination?.rest ?? exercise?.rest ?? 0;
+  const showRest = !allSeriesDone && (restTimer.seconds !== null || (restDuration > 0 && completedSeries + 1 < totalSeries));
+  const workoutProgress = !loading && workoutSummary.totalSeries > 0
+    ? 100 * workoutSummary.completedSeries / workoutSummary.totalSeries
+    : null;
+  const seriesLabel = allSeriesDone
+    ? `${totalSeries} ${totalSeries === 1 ? 'série concluída' : 'séries concluídas'}`
+    : `Série ${completedSeries + 1} de ${totalSeries}${combination ? ` · ${activeExercises.length} exercícios seguidos` : ''}`;
+  const instructions = combination
+    ? 'Faça todos na ordem abaixo, sem pausa. O descanso começa somente depois do último.'
+    : exercise?.instructions?.trim();
 
   return (
-    <Template type={mode} pageName={training?.name || 'Treino ativo'}>
-      <Stack spacing={0} sx={{ maxWidth: 900, mx: 'auto', position: 'relative', pb: { xs: 10, md: 0 } }}>
+    <Template type={mode} pageName={training?.name || 'Treino ativo'} workoutProgress={workoutProgress}>
+      <Stack
+        spacing={2}
+        useFlexGap
+        sx={{ width: '100%', maxWidth: 680, mx: 'auto', flex: 1, pb: { xs: exercise && !loading ? 10 : 0, md: 0 } }}
+      >
         {!online && <Alert severity="warning">Sem conexão. Registrar séries e concluir o treino permanecem bloqueados até a reconexão.</Alert>}
         {error && <Alert severity="error">{error}</Alert>}
-        {loading ? <Typography role="status">Carregando exercício…</Typography> : exercise ? (
+        {loading ? (
+          <Box role="status" aria-label="Carregando exercício">
+            <Skeleton variant="text" width="65%" height={55} />
+            <Skeleton variant="rounded" height={160} sx={{ mt: 2 }} />
+          </Box>
+        ) : exercise ? (
           <>
-            <Stack direction="row" alignItems="center" justifyContent="flex-end" sx={{ mb: 1, columnGap: 1, flexWrap: 'wrap' }}>
-              {mode === 'STUDENT' && showWorkoutTimer && progress?.training_id === trainingId && Number.isFinite(workoutStartedAt) && (
-                <WorkoutElapsedTime startedAt={workoutStartedAt} />
-              )}
-              <Button startIcon={<FormatListNumbered />} onClick={() => setExercisesOpen(true)}>
-                Exercícios · {workoutSummary.completedExercises}/{workoutSummary.totalExercises}
-              </Button>
-            </Stack>
-            <Box sx={{ position: 'relative', minHeight: { xs: 142, sm: 190 }, borderBottom: `1px solid ${tokens.color.line}`, pb: 2, mt: '-6px!important' }}>
-              <Box component="svg" viewBox="0 0 320 210" aria-hidden="true" sx={{ position: 'absolute', right: -16, top: -68, width: { xs: '68%', sm: '52%' }, height: 220, color: tokens.color.line, opacity: 0.7, pointerEvents: 'none' }}>
-                <path d="M318 12C232 44 218 84 154 102S45 134 8 205" fill="none" stroke="currentColor" strokeWidth="1.2" />
-                <path d="M320 46C251 69 236 105 173 121S69 151 38 209" fill="none" stroke="currentColor" strokeWidth="1.2" />
-                <path d="M320 80C270 96 254 124 197 140S100 166 76 210" fill="none" stroke="currentColor" strokeWidth="1.2" />
-              </Box>
-              <Typography component="h2" variant="h1" sx={{ maxWidth: { xs: '70%', sm: '78%' }, position: 'relative', zIndex: 1, fontSize: { xs: 'clamp(2.5rem, 10vw, 3.5rem)', sm: '4.75rem' }, transform: 'translateY(-8px)' }}>{activeBlock?.isCombination ? 'Série combinada' : exercise.name}</Typography>
-              <Typography sx={{ mt: 1, color: 'text.secondary', fontSize: '1.15rem', fontWeight: 650 }}>Série {Math.min(completedSeries + 1, totalSeries)} de {totalSeries}{activeBlock?.isCombination ? ` · ${activeExercises.length} exercícios seguidos` : ''}</Typography>
-              <Typography aria-hidden="true" sx={{ display: { xs: activeBlock?.isCombination ? 'none' : 'block', sm: 'block' }, position: 'absolute', right: 0, top: -34, color: '#8989A3', fontSize: { xs: '8rem', sm: '11rem' }, lineHeight: 1, fontWeight: 850, letterSpacing: '-0.04em', fontVariantNumeric: 'tabular-nums', pointerEvents: 'none' }}>
-                {String(exerciseIndex + 1).padStart(2, '0')}
+            <Box component="section" aria-labelledby="active-exercise-title">
+              <Typography
+                id="active-exercise-title"
+                component="h2"
+                variant="h2"
+                sx={{ fontSize: { xs: '2.25rem', sm: '3rem' }, lineHeight: 1.08, overflowWrap: 'anywhere', textWrap: 'balance' }}
+              >
+                {combination ? 'Série combinada' : exercise.name}
               </Typography>
-            </Box>
-
-            <Box sx={{ py: 1.5, pl: 2, borderBottom: `1px solid ${tokens.color.line}`, position: 'relative', '&::before': { content: '""', position: 'absolute', left: 0, top: 14, width: 6, height: 24, borderRadius: 3, bgcolor: 'secondary.main' } }}>
-              <Typography sx={{ fontSize: { xs: '1.25rem', sm: '1.5rem' }, lineHeight: 1.3, fontWeight: 700 }}>{activeBlock?.isCombination ? 'Faça todos na ordem abaixo, sem pausa. O descanso começa somente depois do último.' : (exercise.instructions || 'Sem instruções adicionais para este exercício.')}</Typography>
-            </Box>
-
-            {activeBlock?.isCombination ? (
-              <Stack spacing={1.5} sx={{ py: 2, borderBottom: `1px solid ${tokens.color.line}` }}>
-                {activeExercises.map((item, itemIndex) => (
-                  <Paper key={item.id} component="section" aria-labelledby={`combination-exercise-${item.id}`} sx={{ p: 2, border: `1px solid ${tokens.color.line}` }}>
-                    <Box sx={{ display: 'grid', gridTemplateColumns: '40px minmax(0,1fr)', gap: 1.5, alignItems: 'start' }}>
-                      <Box sx={{ width: 36, height: 36, borderRadius: '50%', bgcolor: 'primary.main', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 800 }}>{itemIndex + 1}</Box>
-                      <Box minWidth={0}>
-                        <Typography id={`combination-exercise-${item.id}`} variant="h4">{item.name}</Typography>
-                        <Typography color="text.secondary" sx={{ mt: 0.25 }}>{item.instructions || 'Sem instruções adicionais.'}</Typography>
-                        {item.load_progression === true && (
-                          <Typography id={`load-progression-${item.id}`} variant="body2" fontWeight={700} sx={{ mt: 0.5 }}>
-                            Progressão de carga
-                          </Typography>
-                        )}
-                      </Box>
-                    </Box>
-                    <Box sx={{ mt: 2, display: 'grid', gridTemplateColumns: { xs: 'minmax(0,1fr)', sm: 'minmax(0,1fr) auto' }, gap: 2, alignItems: 'end' }}>
-                      <TextField
-                        label={`Carga — ${item.name}`}
-                        value={seriesLoads[item.id] || '0'}
-                        onChange={(event) => updateSeriesLoad(item.id, event.target.value)}
-                        type="number"
-                        disabled={savingSeries || allSeriesDone}
-                        inputProps={{
-                          min: 0, step: 0.5, inputMode: 'decimal',
-                          'aria-label': `Carga de ${item.name} em quilogramas`,
-                          'aria-describedby': item.load_progression === true ? `load-progression-${item.id}` : undefined,
-                        }}
-                        InputProps={{ endAdornment: <InputAdornment position="end">kg</InputAdornment> }}
-                      />
-                      <Stack direction="row" spacing={1}>
-                        <IconButton aria-label={`Diminuir carga de ${item.name} em 1 kg`} onClick={() => adjustLoad(item.id, -1)} disabled={savingSeries || allSeriesDone || Number(seriesLoads[item.id]) <= 0} sx={{ width: 44, height: 44, border: `1px solid ${tokens.color.line}`, borderRadius: 1.5 }}><Remove /></IconButton>
-                        <IconButton aria-label={`Aumentar carga de ${item.name} em 1 kg`} onClick={() => adjustLoad(item.id, 1)} disabled={savingSeries || allSeriesDone} sx={{ width: 44, height: 44, border: `1px solid ${tokens.color.line}`, borderRadius: 1.5 }}><Add /></IconButton>
-                      </Stack>
-                    </Box>
-                  </Paper>
-                ))}
-                <RestCountdown label="Descanso após o último" duration={activeBlock.rest} seconds={restTimer.seconds} onAdjust={restTimer.adjustRest} />
-              </Stack>
-            ) : (
-              <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', borderBottom: `1px solid ${tokens.color.line}` }}>
-                <Box sx={{ py: 2, pr: 2, borderRight: `1px solid ${tokens.color.line}` }}>
-                  <Typography fontWeight={650} sx={{ mb: 0.5 }}>Carga desta série</Typography>
-                  {exercise.load_progression === true && (
-                    <Typography id={`load-progression-${exercise.id}`} variant="body2" fontWeight={700} sx={{ mb: 0.5 }}>
-                      Progressão de carga
+              <Box sx={{ mt: 0.5, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', columnGap: 1 }}>
+                <Box sx={{ py: 0.5 }}>
+                  <Typography fontWeight={750} aria-live="polite" color={allSeriesDone ? 'success.main' : 'text.primary'}>
+                    {seriesLabel}
+                  </Typography>
+                  {!combination && !!exercise.repetitions && (
+                    <Typography variant="body2" color="text.secondary">
+                      {exercise.repetitions} {exercise.repetitions === 1 ? 'repetição' : 'repetições'} por série
                     </Typography>
                   )}
-                  <TextField
-                    value={seriesLoads[exercise.id] || '0'}
-                    onChange={(event) => updateSeriesLoad(exercise.id, event.target.value)}
-                    type="number"
-                    variant="standard"
-                    disabled={savingSeries || allSeriesDone}
-                    inputProps={{
-                      min: 0, step: 0.5, inputMode: 'decimal',
-                      'aria-label': 'Carga da série em quilogramas',
-                      'aria-describedby': exercise.load_progression === true ? `load-progression-${exercise.id}` : undefined,
-                    }}
-                    InputProps={{ endAdornment: <InputAdornment position="end">kg</InputAdornment> }}
-                    sx={{
-                      width: '100%',
-                      maxWidth: 180,
-                      borderBottom: `6px solid ${tokens.color.energy}`,
-                      '& .MuiInput-root::before, & .MuiInput-root::after': { display: 'none' },
-                      '& input': { py: 0, height: 'auto', fontSize: { xs: '3.2rem', sm: '4rem' }, lineHeight: 1.15, fontWeight: 800, fontVariantNumeric: 'tabular-nums' },
-                      '& .MuiInputAdornment-root': { mt: 1.5 },
-                      '& .MuiInputAdornment-root p': { color: 'text.primary', fontSize: '1.75rem', fontWeight: 800 },
-                    }}
-                  />
-                  <Stack direction="row" spacing={1} sx={{ mt: 0.5 }}>
-                    <IconButton aria-label="Diminuir carga em 1 kg" onClick={() => adjustLoad(exercise.id, -1)} disabled={savingSeries || allSeriesDone || Number(seriesLoads[exercise.id]) <= 0} sx={{ width: 44, height: 44, border: `1px solid ${tokens.color.line}`, borderRadius: 1.5 }}><Remove /></IconButton>
-                    <IconButton aria-label="Aumentar carga em 1 kg" onClick={() => adjustLoad(exercise.id, 1)} disabled={savingSeries || allSeriesDone} sx={{ width: 44, height: 44, border: `1px solid ${tokens.color.line}`, borderRadius: 1.5 }}><Add /></IconButton>
-                  </Stack>
-                  <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
-                    {progress?.last_loads?.[exercise.id] !== undefined && completedSeries === 0
-                      ? 'Última carga registrada, ajuste se necessário'
-                      : 'Registrada ao concluir'}
-                  </Typography>
-                  {!!exercise.repetitions && (
-                    <Typography variant="body2" fontWeight={700} sx={{ mt: 0.5 }}>{exercise.repetitions} repetições por série</Typography>
-                  )}
                 </Box>
-                <Box sx={{ py: 2, pl: { xs: 1.5, sm: 2 } }}>
-                  <RestCountdown duration={exercise.rest} seconds={restTimer.seconds} onAdjust={restTimer.adjustRest} />
-                </Box>
+                <Button
+                  startIcon={<FormatListNumbered fontSize="small" />}
+                  aria-haspopup="dialog"
+                  onClick={() => setExercisesOpen(true)}
+                  sx={{ color: 'text.secondary', px: 1, ml: 'auto' }}
+                >
+                  Exercícios · {workoutSummary.completedExercises}/{workoutSummary.totalExercises}
+                </Button>
               </Box>
-            )}
-
-            <Box aria-label={`${completedSeries} de ${totalSeries} séries concluídas`} sx={{ display: 'grid', gridTemplateColumns: `repeat(${totalSeries}, minmax(0,1fr))`, gap: 1, py: 1, borderBottom: `1px solid ${tokens.color.line}`, position: 'relative', '&::before': { content: '""', position: 'absolute', left: '9%', right: '9%', top: 27, height: 2, bgcolor: 'divider' } }}>
-              {setStops.map((_, index) => {
-                const done = index < completedSeries;
-                const active = index === completedSeries && !allSeriesDone;
-                return (
-                  <Box key={index} sx={{ textAlign: 'center', position: 'relative', zIndex: 1 }}>
-                    <Box sx={{
-                      width: 34,
-                      height: 34,
-                      mx: 'auto',
-                      borderRadius: '50%',
-                      display: 'grid',
-                      placeItems: 'center',
-                      bgcolor: done ? 'success.main' : active ? 'primary.main' : 'background.default',
-                      color: done || active ? '#fff' : 'text.secondary',
-                      border: `2px solid ${done ? tokens.color.success : active ? tokens.color.primary : tokens.color.line}`,
-                      boxShadow: active ? `0 0 0 3px ${tokens.color.canvas}, 0 0 0 5px ${tokens.color.primary}` : 'none',
-                      fontWeight: 800,
-                      animation: active ? 'cadencePulse 620ms cubic-bezier(.2,.8,.2,1) both' : 'none',
-                      '@keyframes cadencePulse': {
-                        from: { transform: 'scale(.78)', opacity: 0.55 },
-                        to: { transform: 'scale(1)', opacity: 1 },
-                      },
-                    }}>
-                      {done ? <Check fontSize="small" /> : index + 1}
-                    </Box>
-                    <Typography variant="body2" sx={{ mt: 0.5 }}>Série {index + 1}</Typography>
+              {totalSeries > 0 && (
+                totalSeries <= 10 ? (
+                  <Box
+                    role="progressbar"
+                    aria-label="Séries concluídas nesta etapa"
+                    aria-valuemin={0}
+                    aria-valuemax={totalSeries}
+                    aria-valuenow={Math.min(completedSeries, totalSeries)}
+                    sx={{ display: 'grid', gridTemplateColumns: `repeat(${totalSeries}, minmax(0, 1fr))`, gap: 0.5, mt: 0.5 }}
+                  >
+                    {Array.from({ length: totalSeries }, (_, index) => (
+                      <Box
+                        key={index}
+                        sx={{ height: 5, borderRadius: 1, bgcolor: index < completedSeries ? 'success.main' : index === completedSeries ? 'primary.main' : 'divider' }}
+                      />
+                    ))}
                   </Box>
-                );
-              })}
+                ) : (
+                  <LinearProgress
+                    variant="determinate"
+                    aria-label="Séries concluídas nesta etapa"
+                    value={Math.min(100, 100 * completedSeries / totalSeries)}
+                    sx={{ mt: 0.5, height: 5, borderRadius: 1, bgcolor: 'divider' }}
+                  />
+                )
+              )}
+              {mode === 'STUDENT' && showWorkoutTimer && progress?.training_id === trainingId && Number.isFinite(workoutStartedAt) && (
+                <Box sx={{ mt: 1.5 }}><WorkoutElapsedTime startedAt={workoutStartedAt} /></Box>
+              )}
             </Box>
 
-            {nextPendingExercise && allSeriesDone && (
-              <Stack direction="row" alignItems="center" spacing={2} sx={{ mt: 2 }}>
-                <Typography aria-hidden="true" color="info.main" sx={{ pl: 1, pr: 2, borderRight: `1px solid ${tokens.color.muted}`, fontSize: '2.5rem', lineHeight: 1 }}>→</Typography>
-                <Box sx={{ minWidth: 0 }}><Typography color="text.secondary">Próximo pendente</Typography><Typography variant="h4" noWrap sx={{ fontSize: '1.45rem' }}>{nextPendingExercise.name}</Typography></Box>
+            {!allSeriesDone && instructions && (
+              <Stack direction="row" spacing={1} alignItems="flex-start" sx={{ px: 0.5 }}>
+                <InfoOutlined fontSize="small" sx={{ color: 'text.secondary', mt: 0.25 }} />
+                <Typography sx={{ overflowWrap: 'anywhere', whiteSpace: 'pre-line' }}>{instructions}</Typography>
               </Stack>
             )}
+
+            <Box
+              sx={{
+                display: 'flex', flexDirection: 'column', flex: { xs: allSeriesDone ? 'initial' : 1, md: 'initial' },
+                justifyContent: 'center',
+              }}
+            >
+              {allSeriesDone ? (
+                nextPendingExercise && (
+                  <Paper sx={{ p: 2, border: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography variant="body2" color="text.secondary">Próximo exercício pendente</Typography>
+                      <Typography variant="h4" component="h3" sx={{ mt: 0.25, overflowWrap: 'anywhere' }}>
+                        {nextPendingExercise.name}
+                      </Typography>
+                    </Box>
+                    <ArrowForward color="action" />
+                  </Paper>
+                )
+              ) : combination ? (
+                <Stack spacing={1.5}>
+                  {showRest && (
+                    <Paper sx={{ border: '1px solid', borderColor: 'divider', overflow: 'hidden' }}>
+                      <RestCountdown label="Descanso após o último" duration={restDuration} seconds={restTimer.seconds} onAdjust={restTimer.adjustRest} />
+                    </Paper>
+                  )}
+                  {activeExercises.map((item, itemIndex) => (
+                    <Paper
+                      key={item.id}
+                      component="section"
+                      aria-labelledby={`combination-exercise-${item.id}`}
+                      sx={{ p: 2, border: '1px solid', borderColor: 'divider' }}
+                    >
+                      <Stack direction="row" spacing={1.5} alignItems="baseline">
+                        <Typography aria-hidden="true" fontWeight={750} color="text.secondary">{itemIndex + 1}.</Typography>
+                        <Typography id={`combination-exercise-${item.id}`} component="h3" variant="h4" sx={{ overflowWrap: 'anywhere' }}>
+                          {item.name}
+                        </Typography>
+                      </Stack>
+                      {!!item.repetitions && (
+                        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                          {item.repetitions} {item.repetitions === 1 ? 'repetição' : 'repetições'} por série
+                        </Typography>
+                      )}
+                      {item.instructions?.trim() && (
+                        <Typography sx={{ mt: 0.5, overflowWrap: 'anywhere', whiteSpace: 'pre-line' }}>{item.instructions}</Typography>
+                      )}
+                      <Box sx={{ mt: 1.5 }}>
+                        <SeriesLoadInput
+                          exerciseName={item.name}
+                          value={seriesLoads[item.id] || '0'}
+                          hint={item.load_progression === true ? 'Progressão de carga' : undefined}
+                          disabled={savingSeries}
+                          onChange={(value) => updateSeriesLoad(item.id, value)}
+                          onAdjust={(amount) => adjustLoad(item.id, amount)}
+                        />
+                      </Box>
+                    </Paper>
+                  ))}
+                </Stack>
+              ) : (
+                <Paper sx={{
+                  display: 'grid',
+                  gridTemplateColumns: showRest ? { xs: 'minmax(0, 1fr)', sm: 'minmax(0, 3fr) minmax(0, 2fr)' } : 'minmax(0, 1fr)',
+                  border: '1px solid', borderColor: 'divider', overflow: 'hidden',
+                }}>
+                  <Box sx={{ p: 2 }}>
+                    <SeriesLoadInput
+                      value={seriesLoads[exercise.id] || '0'}
+                      hint={[
+                        exercise.load_progression === true && 'Progressão de carga',
+                        progress?.last_loads?.[exercise.id] !== undefined && completedSeries === 0 && 'Última carga registrada, ajuste se necessário',
+                      ].filter(Boolean).join(' · ')}
+                      disabled={savingSeries}
+                      onChange={(value) => updateSeriesLoad(exercise.id, value)}
+                      onAdjust={(amount) => adjustLoad(exercise.id, amount)}
+                    />
+                  </Box>
+                  {showRest && (
+                    <Box sx={{ display: 'grid', borderStyle: 'solid', borderColor: 'divider', borderWidth: { xs: '1px 0 0', sm: '0 0 0 1px' } }}>
+                      <RestCountdown duration={restDuration} seconds={restTimer.seconds} onAdjust={restTimer.adjustRest} />
+                    </Box>
+                  )}
+                </Paper>
+              )}
+
+              {activeExercises.map(item => item.video && <VideoCard key={item.id} url={item.video} title={item.name} collapsible />)}
+            </Box>
             <Box sx={{
               position: { xs: 'fixed', md: 'static' },
-              left: { xs: 0, md: 'auto' },
-              right: { xs: 0, md: 'auto' },
+              insetInline: { xs: 0, md: 'auto' },
               bottom: { xs: 'calc(var(--app-bottom-nav) + var(--app-safe-bottom))', md: 'auto' },
-              zIndex: { xs: 1100, md: 'auto' },
-              mt: { md: 2 },
-              px: { xs: 2, md: 0 },
+              zIndex: { xs: (theme) => theme.zIndex.appBar + 1, md: 'auto' },
+              px: { xs: 'max(16px, env(safe-area-inset-left), env(safe-area-inset-right))', md: 0 },
               py: { xs: 1, md: 0 },
-              bgcolor: { xs: 'rgba(248, 248, 248, 0.96)', md: 'transparent' },
-              borderTop: { xs: `1px solid ${tokens.color.line}`, md: 0 },
+              bgcolor: { xs: 'background.paper', md: 'transparent' },
+              borderTopWidth: { xs: '1px', md: 0 },
+              borderTopStyle: 'solid',
+              borderColor: 'divider',
             }}>
-              <Button fullWidth variant="contained" size="large" disabled={savingSeries || (!allSeriesDone && !online)} onClick={allSeriesDone ? continueWorkout : completeSeries} sx={{ minHeight: 56, maxWidth: 900, mx: 'auto', display: 'flex', fontSize: '1.15rem' }}>
-                {savingSeries ? 'Registrando série…' : allSeriesDone ? (nextPendingExercise ? 'Próxima etapa pendente' : 'Finalizar treino') : activeBlock?.isCombination ? 'Concluir série combinada' : 'Concluir série'}
-              </Button>
-            </Box>
-            <Stack spacing={1} sx={{ mt: 1 }}>
-              {!allSeriesDone && (
-                <Button variant="text" startIcon={<SkipNext />} disabled={savingSeries} onClick={skipExercise} sx={{ minHeight: 48 }}>
-                  Pular por agora
+              <Stack direction="row" alignItems="center" justifyContent="flex-end" spacing={1} sx={{ maxWidth: 680, mx: 'auto' }}>
+                {!allSeriesDone && (
+                  <Button
+                    variant="text"
+                    startIcon={<SkipNext fontSize="small" />}
+                    disabled={savingSeries}
+                    onClick={skipExercise}
+                    sx={{ color: 'text.secondary', px: 1, whiteSpace: 'nowrap' }}
+                  >
+                    Pular por agora
+                  </Button>
+                )}
+                <Button
+                  variant="contained"
+                  size="large"
+                  disabled={savingSeries || (!allSeriesDone && !online)}
+                  onClick={allSeriesDone ? continueWorkout : completeSeries}
+                  sx={{ minHeight: 56, minWidth: { xs: 0, md: 240 }, flex: { xs: 1, md: 'initial' }, px: 1.5, py: 0.75, fontSize: (theme) => theme.typography.h5.fontSize, lineHeight: 1.2 }}
+                >
+                  {savingSeries ? 'Registrando série…' : allSeriesDone ? (nextPendingExercise ? 'Próxima etapa pendente' : 'Finalizar treino') : combination ? 'Concluir série combinada' : 'Concluir série'}
                 </Button>
-              )}
-            </Stack>
-            {activeExercises.filter(item => item.video).map(item => <VideoCard key={item.id} url={item.video!} title={item.name} collapsible />)}
+              </Stack>
+            </Box>
           </>
         ) : !error && <Alert severity="error">Exercício não encontrado neste treino.</Alert>}
       </Stack>

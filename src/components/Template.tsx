@@ -55,6 +55,7 @@ interface PageTemplateProps {
   children: React.ReactNode;
   type?: UserRole;
   fullBleed?: boolean;
+  workoutProgress?: number | null;
   studentAnamnesisAccess?: boolean;
   studentMeasurementsAccess?: boolean;
 }
@@ -127,7 +128,7 @@ function useStudentAccess(resource: StudentResource, enabled: boolean, pathname:
   return enabled && allowed;
 }
 
-export default function Template({ children, pageName, type, fullBleed = false, studentAnamnesisAccess, studentMeasurementsAccess }: PageTemplateProps) {
+export default function Template({ children, pageName, type, fullBleed = false, workoutProgress, studentAnamnesisAccess, studentMeasurementsAccess }: PageTemplateProps) {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const location = useLocation();
@@ -151,7 +152,9 @@ export default function Template({ children, pageName, type, fullBleed = false, 
     studentProfileItem,
   ];
   const navItems = role === 'ADMIN' ? adminItems : role === 'STUDENT' ? studentNavigation : personalItems;
-  const activeWorkoutHeader = isMobile && location.pathname.includes('/exercises/');
+  const workoutExecution = workoutProgress !== undefined;
+  const activeWorkoutHeader = isMobile && workoutExecution;
+  const workoutBodyStyle = workoutExecution ? { display: 'flex', flexDirection: 'column', flex: 1 } as const : undefined;
 
   useEffect(() => {
     const pending = localStorage.getItem('install-prompt-pending') === '1';
@@ -249,7 +252,7 @@ export default function Template({ children, pageName, type, fullBleed = false, 
         </Box>
       )}
 
-      <Box sx={{ flex: 1, minWidth: 0, ml: { md: `${drawerWidth}px` }, pb: { xs: 'calc(var(--app-bottom-nav) + var(--app-safe-bottom))', md: 0 } }}>
+      <Box sx={{ flex: 1, minWidth: 0, ml: { md: `${drawerWidth}px` }, pb: { xs: 'calc(var(--app-bottom-nav) + var(--app-safe-bottom))', md: 0 }, ...workoutBodyStyle }}>
         <Box
           component="header"
           sx={{
@@ -258,24 +261,24 @@ export default function Template({ children, pageName, type, fullBleed = false, 
             pt: { xs: 'env(safe-area-inset-top)', md: 0 },
           }}
         >
-          <Toolbar sx={{ minHeight: { xs: activeWorkoutHeader ? 54 : 62, md: 76 }, px: { xs: 2, md: 4 } }}>
-            {isMobile && <BrandMark compact={!activeWorkoutHeader} />}
-            {!activeWorkoutHeader && <Typography component="h1" variant="h5" sx={{ ml: isMobile ? 1.5 : 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <Toolbar sx={{ minHeight: { xs: activeWorkoutHeader ? 56 : 62, md: 76 }, px: { xs: 2, md: 4 } }}>
+            {activeWorkoutHeader ? (
+              <IconButton aria-label="Voltar" onClick={() => navigate(-1)} edge="start" sx={{ color: 'text.secondary' }}>
+                <ArrowBack fontSize="small" />
+              </IconButton>
+            ) : isMobile && <BrandMark compact />}
+            <Typography component="h1" variant="h5" noWrap sx={{ ml: isMobile ? 1.5 : 0, flex: 1, minWidth: 0 }}>
               {pageName}
-            </Typography>}
-            {activeWorkoutHeader && <Box sx={{ flex: 1 }} />}
+            </Typography>
             {accountButton}
           </Toolbar>
-          {activeWorkoutHeader && (
-            <Box sx={{ px: 2, pb: 1.25 }}>
-              <Stack direction="row" alignItems="center" spacing={1}>
-                <Typography component="h1" variant="h5" noWrap sx={{ flex: 1 }}>{pageName}</Typography>
-                <IconButton aria-label="Voltar" onClick={() => navigate(-1)} sx={{ width: 36, height: 36, minWidth: 36, minHeight: 36 }}><ArrowBack fontSize="small" /></IconButton>
-              </Stack>
-              <Box aria-hidden="true" sx={{ mt: 1, height: 3, bgcolor: 'divider', overflow: 'hidden' }}>
-                <Box sx={{ width: '42%', height: '100%', bgcolor: 'primary.main' }} />
-              </Box>
-            </Box>
+          {workoutProgress != null && (
+            <LinearProgress
+              variant="determinate"
+              value={workoutProgress}
+              aria-label="Progresso das séries do treino"
+              sx={{ height: 3, bgcolor: 'divider' }}
+            />
           )}
           {loading && <LinearProgress aria-label="Carregando dados" />}
         </Box>
@@ -286,9 +289,9 @@ export default function Template({ children, pageName, type, fullBleed = false, 
           </Alert>
         )}
 
-        <Box component="main" id="main-content" tabIndex={-1}>
+        <Box component="main" id="main-content" tabIndex={-1} sx={workoutBodyStyle}>
           {fullBleed ? children : (
-            <Container maxWidth="xl" sx={{ py: { xs: 2.5, md: 4 }, px: { xs: 2, sm: 3, md: 4 } }}>
+            <Container maxWidth="xl" sx={{ py: { xs: 2.5, md: 4 }, px: { xs: 2, sm: 3, md: 4 }, ...workoutBodyStyle }}>
               {children}
             </Container>
           )}
