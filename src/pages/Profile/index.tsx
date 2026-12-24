@@ -1,17 +1,25 @@
+import { useEffect } from 'react';
 import { AddToHomeScreenOutlined, CreditCardOutlined, LogoutOutlined, MailOutline, PersonOutline, PhoneOutlined } from '@mui/icons-material';
 import { Alert, Box, Button, Divider, List, ListItem, ListItemIcon, ListItemText, Paper, Stack, Typography } from '@mui/material';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { readSessionUser } from '../../auth/sessionUser';
 import Template from '../../components/Template';
-import { User } from '../../domain/types';
 import { usePwa } from '../../platform/PwaContext';
 import { tokens } from '../../theme';
 import ChangePasswordForm from './ChangePasswordForm';
 
 export default function Profile() {
   const navigate = useNavigate();
+  const { hash } = useLocation();
   const { canInstall, isIOS, isStandalone, online, promptInstall } = usePwa();
-  let user: Partial<User> = {};
-  try { user = JSON.parse(localStorage.getItem('user') || '{}'); } catch { user = {}; }
+  const user = readSessionUser();
+
+  useEffect(() => {
+    if (hash !== '#alterar-senha') return;
+    const heading = document.getElementById('alterar-senha');
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView({ block: 'start' });
+  }, [hash]);
 
   const logout = () => {
     localStorage.removeItem('user');

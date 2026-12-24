@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ArrowForward, LogoutOutlined, Refresh } from '@mui/icons-material';
 import { Alert, Box, Button, Divider, Paper, Stack, Typography } from '@mui/material';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import PasswordChangeNotice from '../../auth/PasswordChangeNotice';
 import { activePlanTrial, formatTrialExpiry } from '../../domain/planTrial';
 import type { SubscriptionPlan } from '../../domain/types';
 import { usePwa } from '../../platform/PwaContext';
@@ -152,6 +153,7 @@ export default function PersonalBilling() {
       action={<Button startIcon={<LogoutOutlined />} onClick={logout}>Sair</Button>}
     >
       <Stack spacing={2} sx={{ '&:not(:empty)': { mb: 3 } }}>
+        <PasswordChangeNotice />
         {!online && <Alert severity="warning">Conecte-se à internet para gerenciar seu plano.</Alert>}
         {error && <Alert severity="error">{error}</Alert>}
         {loadError && <Alert severity="error" action={<Button color="inherit" onClick={() => load()}>Tentar novamente</Button>}>Não foi possível carregar sua assinatura.</Alert>}

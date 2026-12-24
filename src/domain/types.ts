@@ -5,6 +5,7 @@ export interface User {
   name: string;
   email: string;
   password: string;
+  password_change_pending?: boolean;
   confirm_password: string;
   phone: string;
   birthdate: string;

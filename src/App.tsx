@@ -61,7 +61,7 @@ export default function App() {
             <Route path="/my-evolution" element={<ProtectedRoute allowedType="STUDENT" element={<EvolutionReport mode="STUDENT" />} />} />
             <Route path="/my-anamnesis" element={<ProtectedRoute allowedType="STUDENT" element={<StudentAnamnesis />} />} />
             <Route path="/my-measurements" element={<ProtectedRoute allowedType="STUDENT" element={<StudentMeasurements />} />} />
-            <Route path="/profile" element={<ProtectedRoute allowedType="ALL" element={<Profile />} />} />
+            <Route path="/profile" element={<ProtectedRoute allowedType="ALL" allowPendingPayment element={<Profile />} />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense>

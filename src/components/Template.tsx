@@ -42,6 +42,7 @@ import {
   StraightenOutlined,
 } from '@mui/icons-material';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import PasswordChangeNotice from '../auth/PasswordChangeNotice';
 import { useGlobalState } from '../GlobalState';
 import { UserRole } from '../domain/types';
 import api from '../pages/@shared/api';
@@ -292,6 +293,9 @@ export default function Template({ children, pageName, type, fullBleed = false, 
         <Box component="main" id="main-content" tabIndex={-1} sx={workoutBodyStyle}>
           {fullBleed ? children : (
             <Container maxWidth="xl" sx={{ py: { xs: 2.5, md: 4 }, px: { xs: 2, sm: 3, md: 4 }, ...workoutBodyStyle }}>
+              {!workoutExecution && location.pathname !== '/profile' && (
+                <Box sx={{ '&:not(:empty)': { mb: 2 } }}><PasswordChangeNotice /></Box>
+              )}
               {children}
             </Container>
           )}

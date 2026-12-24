@@ -7,6 +7,7 @@ import { Controller, useForm } from 'react-hook-form';
 import * as yup from 'yup';
 import RecaptchaNotice from '../../auth/RecaptchaNotice';
 import { recaptchaErrorMessage, useRecaptcha } from '../../auth/recaptcha';
+import { clearPasswordChangeReminder } from '../../auth/sessionUser';
 import { usePwa } from '../../platform/PwaContext';
 import { tokens } from '../../theme';
 import api from '../@shared/api';
@@ -37,17 +38,20 @@ export default function ChangePasswordForm() {
 
   const submit = async (values: ChangePasswordFields) => {
     if (!online) return;
+    const token = localStorage.getItem('auth-token');
     setError('');
     setSuccess('');
     try {
       const recaptcha_token = await getRecaptchaToken();
       await api.post('/auth/change-password', { ...values, recaptcha_token });
+      clearPasswordChangeReminder(token);
       reset();
       setSuccess('Senha redefinida com sucesso.');
     } catch (requestError) {
       const response = isAxiosError(requestError) ? requestError.response : undefined;
       setError(recaptchaErrorMessage(requestError) ?? (
-        response?.data?.message === 'A senha atual está incorreta.'
+        response?.data?.message === 'A senha atual está incorreta.' ||
+        response?.data?.message === 'Escolha uma senha diferente da atual.'
           ? response.data.message
           : response
             ? 'Não foi possível redefinir a senha. Revise os dados e tente novamente.'
@@ -61,7 +65,7 @@ export default function ChangePasswordForm() {
   return (
     <Paper component="section" sx={{ p: 3, border: `1px solid ${tokens.color.line}` }}>
       <Box sx={{ mb: 2.5 }}>
-        <Typography variant="h5">Senha de acesso</Typography>
+        <Typography id="alterar-senha" component="h2" variant="h5" tabIndex={-1} sx={{ scrollMarginTop: 'calc(96px + env(safe-area-inset-top))' }}>Senha de acesso</Typography>
         <Typography color="text.secondary" sx={{ mt: 0.5 }}>Confirme sua senha atual e crie uma nova com pelo menos 8 caracteres.</Typography>
       </Box>
 
