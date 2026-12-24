@@ -1,18 +1,63 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowForward, LogoutOutlined, Refresh } from '@mui/icons-material';
-import { Alert, Box, Button, Divider, Paper, Stack, Typography } from '@mui/material';
+import { Alert, Box, Button, Divider, LinearProgress, linearProgressClasses, Paper, Stack, Typography } from '@mui/material';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import PasswordChangeNotice from '../../auth/PasswordChangeNotice';
 import { activePlanTrial, formatTrialExpiry } from '../../domain/planTrial';
+import { subscriptionResources } from '../../domain/subscriptionPlans';
 import type { SubscriptionPlan } from '../../domain/types';
 import { usePwa } from '../../platform/PwaContext';
 import api from '../@shared/api';
 import BillingLayout, { billingColumns } from './BillingLayout';
 import PlanOptions, { planLimits, planPrice } from './PlanOptions';
 import { billingError, openCheckout, updateStoredPlan } from './billingApi';
-import type { BillingStatus } from './billingApi';
+import type { BillingStatus, BillingUsage } from './billingApi';
 
-function PlanSummary({ label, plan, value, trialUntil }: { label: string; plan: SubscriptionPlan; value?: number | null; trialUntil?: string }) {
+function PlanUsage({ plan, usage }: { plan: SubscriptionPlan; usage: BillingUsage }) {
+  return (
+    <Stack spacing={1.25} sx={{ my: 1.5 }}>
+      {subscriptionResources.map(({ usage: resource, limit, unlimited, label }) => {
+        const used = usage[resource];
+        const max = plan[limit];
+        const isUnlimited = plan[unlimited];
+        const percentage = max > 0 ? Math.min(100, (used / max) * 100) : 100;
+        const barColor = percentage > 90 ? 'error.main'
+          : percentage > 75 ? '#947700'
+          : 'success.main';
+        return (
+          <Box key={resource}>
+            <Stack direction="row" justifyContent="space-between" flexWrap="wrap" columnGap={1}>
+              <Typography variant="body2">{label}</Typography>
+              <Typography variant="body2" sx={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+                {isUnlimited ? `${used} · Sem limite` : `${used}/${max}`}
+              </Typography>
+            </Stack>
+            {!isUnlimited && (
+              <LinearProgress
+                variant="determinate"
+                value={percentage}
+                aria-label={`Uso de ${label.toLowerCase()}`}
+                aria-valuetext={`${used} de ${max}`}
+                sx={{
+                  mt: 0.5, height: 5, borderRadius: 1, bgcolor: 'divider',
+                  [`& .${linearProgressClasses.bar}`]: { bgcolor: barColor },
+                }}
+              />
+            )}
+          </Box>
+        );
+      })}
+    </Stack>
+  );
+}
+
+function PlanSummary({ label, plan, value, trialUntil, usage }: {
+  label: string;
+  plan: SubscriptionPlan;
+  value?: number | null;
+  trialUntil?: string;
+  usage?: BillingUsage | null;
+}) {
   return (
     <Box>
       <Typography component="h2" variant="h4">{label}</Typography>
@@ -20,7 +65,9 @@ function PlanSummary({ label, plan, value, trialUntil }: { label: string; plan: 
         <Typography variant="h5" sx={{ overflowWrap: 'anywhere' }}>{plan.name}</Typography>
         <Typography variant="h5" sx={{ fontVariantNumeric: 'tabular-nums' }}>{trialUntil ? 'Sem cobrança' : planPrice(value ?? plan.price_brl)}</Typography>
       </Stack>
-      <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{planLimits(plan)}</Typography>
+      {usage
+        ? <PlanUsage plan={plan} usage={usage} />
+        : <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{planLimits(plan)}</Typography>}
       {trialUntil && <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>Acesso disponível até {formatTrialExpiry(trialUntil, true)}.</Typography>}
     </Box>
   );
@@ -171,7 +218,7 @@ export default function PersonalBilling() {
           <Stack spacing={2}>
             <Paper variant="outlined" sx={{ p: { xs: 2.5, sm: 3 } }}>
               <Stack spacing={2} divider={<Divider flexItem />}>
-                {active && <PlanSummary label={trial ? 'Plano em teste' : 'Plano atual'} plan={active} trialUntil={trial?.expires_at} />}
+                {active && <PlanSummary label={trial ? 'Plano em teste' : 'Plano atual'} plan={active} trialUntil={trial?.expires_at} usage={status.usage} />}
                 {pending && !buyingTrialPlan && <PlanSummary label={trial ? 'Plano disponível para compra' : active ? 'Troca aguardando pagamento' : 'Plano selecionado'} plan={pending} value={status.checkout_value} />}
                 {!active && !pending && <Typography color="text.secondary">Você ainda não tem um plano associado.</Typography>}
                 {active && pending && !trial && <Typography variant="body2" color="text.secondary">Seu plano atual segue ativo até a confirmação do pagamento.</Typography>}

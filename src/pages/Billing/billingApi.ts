@@ -2,8 +2,15 @@ import { isAxiosError } from 'axios';
 import type { PlanTrial, User } from '../../domain/types';
 import api from '../@shared/api';
 
+export interface BillingUsage {
+  students: number;
+  exercises: number;
+  trainings: number;
+}
+
 export interface BillingStatus {
   active_plan_id: string | null;
+  usage?: BillingUsage | null;
   subscription_id: string | null;
   subscription_trial: PlanTrial | null;
   pending_plan_id: string | null;
