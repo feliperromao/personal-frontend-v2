@@ -62,6 +62,7 @@ interface PageTemplateProps {
 }
 
 const drawerWidth = 264;
+const navigationColors = { bgcolor: tokens.color.ink, color: tokens.color.surface };
 
 const personalItems = [
   { label: 'Início', mobileLabel: 'Início', path: '/', icon: <HomeOutlined /> },
@@ -214,7 +215,7 @@ export default function Template({ children, pageName, type, fullBleed = false, 
           component="aside"
           aria-label="Navegação principal"
           sx={{
-            width: drawerWidth, position: 'fixed', inset: 0, right: 'auto', bgcolor: tokens.color.ink, color: '#FFFFFF',
+            width: drawerWidth, position: 'fixed', inset: 0, right: 'auto', ...navigationColors,
             px: 2, pt: 3, pb: 2, display: 'flex', flexDirection: 'column', zIndex: theme.zIndex.drawer,
           }}
         >
@@ -228,7 +229,7 @@ export default function Template({ children, pageName, type, fullBleed = false, 
                 aria-current={pathIsActive(location.pathname, item.path) ? 'page' : undefined}
                 selected={pathIsActive(location.pathname, item.path)}
                 sx={{
-                  minHeight: 48, borderRadius: 1.5, color: '#FFFFFF',
+                  minHeight: 48, borderRadius: 1.5, color: 'inherit',
                   '& .MuiListItemIcon-root': { color: 'inherit', minWidth: 40 },
                   '&.Mui-selected': { bgcolor: tokens.color.primary, '&:hover': { bgcolor: tokens.color.primaryDark } },
                   '&:hover': { bgcolor: 'rgba(255,255,255,.09)' },
@@ -308,7 +309,7 @@ export default function Template({ children, pageName, type, fullBleed = false, 
           aria-label="Navegação principal"
           sx={{
             position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: theme.zIndex.appBar,
-            bgcolor: 'background.paper', borderTop: `1px solid ${tokens.color.line}`,
+            ...navigationColors, borderTop: '1px solid rgba(255,255,255,.15)',
             pb: 'var(--app-safe-bottom)', minHeight: 'var(--app-bottom-nav)',
             display: 'grid', gridTemplateColumns: `repeat(${navItems.length}, minmax(0, 1fr))`,
           }}
@@ -321,11 +322,14 @@ export default function Template({ children, pageName, type, fullBleed = false, 
                 component={Link}
                 to={item.path}
                 aria-current={active ? 'page' : undefined}
-                color={active ? 'primary' : 'inherit'}
+                color="inherit"
                 sx={{
                   minWidth: 0, minHeight: 76, borderRadius: 0, flexDirection: 'column', gap: 0.25,
                   fontSize: navItems.length >= 5 ? 13 : 16, fontWeight: 800, lineHeight: 1.1, px: 0.5,
-                  color: active ? 'primary.main' : 'text.secondary',
+                  bgcolor: active ? tokens.color.primary : 'transparent',
+                  '@media (hover: hover)': {
+                    '&:hover': { bgcolor: active ? tokens.color.primaryDark : 'rgba(255,255,255,.09)' },
+                  },
                   ...(navItems.length > 5 && { '@media (max-width: 359px)': { fontSize: 12, px: 0 } }),
                 }}
               >
