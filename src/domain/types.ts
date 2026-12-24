@@ -87,13 +87,14 @@ export interface ExerciseInput {
   series: number;
 }
 
-export type DefaultExercise = Pick<Exercise, 'id' | 'name' | 'type' | 'video'>;
-export type AdminDefaultExercise = DefaultExercise & { active: boolean };
-export type DefaultExerciseInput = Pick<ExerciseInput, 'name' | 'type'> & {
-  active: boolean;
+export interface ExerciseVideoInput {
   videoFile?: File;
   removeVideo?: boolean;
-};
+}
+
+export type DefaultExercise = Pick<Exercise, 'id' | 'name' | 'type' | 'video'>;
+export type AdminDefaultExercise = DefaultExercise & { active: boolean };
+export type DefaultExerciseInput = Pick<ExerciseInput, 'name' | 'type'> & ExerciseVideoInput & { active: boolean };
 
 export interface ExerciseGroup {
   id: string;

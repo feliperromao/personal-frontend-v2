@@ -9,6 +9,7 @@ import { filterExercises, getExerciseCategory } from '../../../domain/exerciseCa
 import { AdminDefaultExercise, DefaultExerciseInput } from '../../../domain/types';
 import api from '../../@shared/api';
 import ExerciseFilters from '../../Exercises/ExerciseFilters';
+import { exerciseVideoRequest } from '../../Exercises/exerciseVideoRequest';
 import DefaultExerciseForm from './DefaultExerciseForm';
 
 const URL = '/admin/exercises';
@@ -45,19 +46,9 @@ export default function AdminExercises() {
 
   useEffect(() => { void loadExercises(); }, [loadExercises]);
 
-  const save = async ({ active, videoFile, removeVideo, ...values }: DefaultExerciseInput) => {
+  const save = async ({ active, ...values }: DefaultExerciseInput) => {
     const fields = { ...values, ...(!editor || active !== editor.active ? { active } : {}) };
-    let payload: FormData | (typeof fields & { remove_video?: boolean }) = fields;
-    if (videoFile) {
-      const form = new FormData();
-      for (const [name, value] of Object.entries(fields)) form.append(name, String(value));
-      form.append('video', videoFile);
-      payload = form;
-    } else if (removeVideo) {
-      payload = { ...fields, remove_video: true };
-    }
-
-    const config = videoFile ? { timeout: 5 * 60_000 } : undefined;
+    const { payload, config } = exerciseVideoRequest(fields);
     if (editor) await api.put(`${URL}/${editor.id}`, payload, config);
     else await api.post(URL, payload, config);
     handleOpenNotification(editor ? 'Exercício padrão atualizado.' : 'Exercício padrão cadastrado.', SNACKBAR_TYPES.success);

@@ -2,11 +2,12 @@ import { useEffect, useId, useState } from 'react';
 import { Add, CheckBox, CheckBoxOutlineBlank, Close, Replay } from '@mui/icons-material';
 import { Alert, Box, Button, Dialog, IconButton, List, ListItem, ListItemButton, ListItemIcon, ListItemText, Pagination, Skeleton, Stack, Tab, Tabs, Typography, useMediaQuery, useTheme } from '@mui/material';
 import { filterExercises, getExerciseCategory } from '../../domain/exerciseCatalog';
-import { DefaultExercise, Exercise, ExerciseInput } from '../../domain/types';
+import { DefaultExercise, Exercise, ExerciseInput, ExerciseVideoInput } from '../../domain/types';
 import { handleOpenNotification, SNACKBAR_TYPES } from '../../components/MySnackbar';
 import api from '../@shared/api';
 import ExerciseFilters from './ExerciseFilters';
 import ExerciseForm from './ExerciseForm';
+import { exerciseVideoRequest } from './exerciseVideoRequest';
 import ExercisePrescriptionForm from './ExercisePrescriptionForm';
 
 const URL = '/exercises';
@@ -97,8 +98,9 @@ export default function SelectExercises({ selected, handleClose, addExercise, re
   const showLoading = source === 'catalog' && catalog !== null ? false : loading;
   const showError = !(source === 'catalog' && catalog !== null) && loadError;
 
-  const handleSaveExercise = async (values: ExerciseInput) => {
-    const { data } = await api.post<{ data: Exercise }>(URL, values);
+  const handleSaveExercise = async (values: ExerciseInput & ExerciseVideoInput) => {
+    const { payload, config } = exerciseVideoRequest({ ...values });
+    const { data } = await api.post<{ data: Exercise }>(URL, payload, config);
     addExercise(data.data);
     setShowExerciseForm(false);
     setRefresh((current) => current + 1);

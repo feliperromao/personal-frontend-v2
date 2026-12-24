@@ -1,13 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { ExpandLess, ExpandMore, PlayCircleOutline } from '@mui/icons-material';
 import { Alert, Box, Button, Collapse, Typography } from '@mui/material';
 import { tokens } from '../../theme';
 
-interface VideoCardProps {
-  url: string;
+type VideoCardProps = {
   title?: string;
   collapsible?: boolean;
-}
+  preview?: boolean;
+} & ({ url: string; file?: never } | { file: File; url?: never });
 
 export type VideoSource =
   | { kind: 'iframe'; embedUrl: string; provider: string }
@@ -82,36 +82,74 @@ export function resolveVideoSource(rawUrl: string): VideoSource {
   }
 }
 
-export default function VideoCard({ url, title = 'exercício', collapsible = false }: VideoCardProps) {
-  const source = useMemo(() => resolveVideoSource(url), [url]);
-  const [expanded, setExpanded] = useState(!collapsible);
-  const accessibleTitle = `Demonstração em vídeo: ${title}`;
-  const contentId = `exercise-video-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'preview'}`;
+function FileVideo({ url, file, title }: { url?: string; file?: File; title: string }) {
+  const [localVideo, setLocalVideo] = useState<{ file: File; url: string }>();
+  const [failedUrl, setFailedUrl] = useState<string>();
 
-  if (source.kind === 'unavailable') {
-    return <Alert severity="warning">O endereço do vídeo é inválido. Avise seu personal para atualizar o exercício.</Alert>;
+  useEffect(() => {
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    setLocalVideo({ file, url });
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  const videoUrl = file ? (localVideo?.file === file ? localVideo.url : undefined) : url;
+  return (
+    <>
+      <Box
+        component="video"
+        src={videoUrl}
+        title={title}
+        controls
+        playsInline
+        preload="metadata"
+        onError={() => setFailedUrl(videoUrl)}
+        sx={{ width: '100%', aspectRatio: '16 / 9', bgcolor: tokens.color.ink, borderRadius: 2, display: 'block', objectFit: 'contain' }}
+      >
+        Seu navegador não consegue reproduzir este vídeo.
+      </Box>
+      {videoUrl && failedUrl === videoUrl && <Alert severity="warning" sx={{ mt: 1 }}>Não foi possível reproduzir o vídeo.</Alert>}
+    </>
+  );
+}
+
+export default function VideoCard({ url, file, title = 'exercício', collapsible = false, preview = false }: VideoCardProps) {
+  const source = useMemo(() => url ? resolveVideoSource(url) : undefined, [url]);
+  const [expanded, setExpanded] = useState(!collapsible);
+  const contentId = useId();
+  const previewHeading = file ? 'Vídeo selecionado' : 'Vídeo atual';
+  const heading = preview ? previewHeading : 'Demonstração em vídeo';
+  const accessibleTitle = preview ? heading : `${heading}: ${title}`;
+
+  if (source?.kind === 'unavailable' || (!file && !source)) {
+    return <Alert severity="warning">{preview ? 'O endereço do vídeo atual é inválido.' : 'O endereço do vídeo é inválido. Avise seu personal para atualizar o exercício.'}</Alert>;
   }
 
-  if (source.kind === 'external') {
+  if (source?.kind === 'external') {
     return (
-      <Alert severity="info" icon={<PlayCircleOutline />}>
+      <Alert severity="info" icon={<PlayCircleOutline />} action={preview && url && (
+        <Button color="inherit" href={url} target="_blank" rel="noopener noreferrer">Abrir vídeo atual</Button>
+      )}>
         O vídeo não está disponível para reprodução no aplicativo.
       </Alert>
     );
   }
 
+  const buttonLabel = preview ? `${expanded ? 'Ocultar' : 'Ver'} ${heading.toLowerCase()}` : heading;
+
   return (
-    <Box component="section" aria-label={accessibleTitle} sx={{ mt: 2 }}>
+    <Box component="section" aria-label={accessibleTitle} sx={{ mt: preview ? 0 : 2 }}>
       {collapsible ? (
         <Button
           fullWidth
+          type="button"
           onClick={() => setExpanded((value) => !value)}
           aria-expanded={expanded}
           aria-controls={contentId}
           startIcon={<PlayCircleOutline />}
           endIcon={expanded ? <ExpandLess /> : <ExpandMore />}
           sx={{
-            minHeight: 56,
+            minHeight: preview ? 44 : 56,
             px: 0,
             justifyContent: 'flex-start',
             borderBlock: `1px solid ${tokens.color.line}`,
@@ -120,37 +158,34 @@ export default function VideoCard({ url, title = 'exercício', collapsible = fal
           }}
         >
           <Box component="span" sx={{ display: 'block', minWidth: 0, textAlign: 'left' }}>
-            <Typography component="span" variant="h5" sx={{ display: 'block' }}>Demonstração em vídeo</Typography>
-            <Typography component="span" variant="body2" color="text.secondary" sx={{ display: 'block' }}>
-              {expanded ? 'Ocultar demonstração' : `Reprodução via ${source.provider}`}
-            </Typography>
+            <Typography component="span" variant={preview ? 'inherit' : 'h5'} sx={{ display: 'block' }}>{buttonLabel}</Typography>
+            {!preview && (
+              <Typography component="span" variant="body2" color="text.secondary" sx={{ display: 'block' }}>
+                {expanded ? 'Ocultar demonstração' : `Reprodução via ${source?.provider}`}
+              </Typography>
+            )}
           </Box>
         </Button>
       ) : (
         <Box sx={{ mb: 1 }}>
-          <Typography component="h3" variant="h5">Demonstração em vídeo</Typography>
-          <Typography variant="body2" color="text.secondary">Reprodução via {source.provider}</Typography>
+          <Typography component="h3" variant="h5">{heading}</Typography>
+          {!preview && <Typography variant="body2" color="text.secondary">Reprodução via {source?.provider}</Typography>}
         </Box>
       )}
-      <Collapse in={expanded} timeout="auto" unmountOnExit>
+      <Collapse
+        in={expanded}
+        timeout="auto"
+        unmountOnExit
+        onEntered={(player) => { if (preview) player.scrollIntoView({ block: 'nearest' }); }}
+      >
         <Box id={contentId} sx={{ pt: collapsible ? 1 : 0 }}>
-          <Box sx={{ aspectRatio: '16 / 9', bgcolor: tokens.color.ink, borderRadius: 2, overflow: 'hidden' }}>
-            {source.kind === 'file' ? (
-              <Box
-                component="video"
-                src={source.embedUrl}
-                title={accessibleTitle}
-                controls
-                playsInline
-                preload="metadata"
-                sx={{ width: '100%', height: '100%', display: 'block', objectFit: 'contain' }}
-              >
-                Seu navegador não consegue reproduzir este vídeo.
-              </Box>
-            ) : (
+          {file || source?.kind === 'file' ? (
+            <FileVideo url={source?.embedUrl} file={file} title={accessibleTitle} />
+          ) : (
+            <Box sx={{ aspectRatio: '16 / 9', bgcolor: tokens.color.ink, borderRadius: 2, overflow: 'hidden' }}>
               <Box
                 component="iframe"
-                src={source.embedUrl}
+                src={source?.embedUrl}
                 title={accessibleTitle}
                 loading="lazy"
                 referrerPolicy="strict-origin-when-cross-origin"
@@ -158,8 +193,8 @@ export default function VideoCard({ url, title = 'exercício', collapsible = fal
                 allowFullScreen
                 sx={{ width: '100%', height: '100%', display: 'block', border: 0 }}
               />
-            )}
-          </Box>
+            </Box>
+          )}
         </Box>
       </Collapse>
     </Box>

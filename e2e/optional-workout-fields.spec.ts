@@ -35,6 +35,11 @@ test('cadastros exibem os campos opcionais e não pedem carga planejada', async 
   await expect(exerciseDialog).toBeVisible();
   await expect(exerciseDialog.getByLabel('Instruções (opcional)')).toBeVisible();
   await expect(exerciseDialog.getByText(/carga/i)).toHaveCount(0);
+  await expect(exerciseDialog.getByRole('button', { name: 'Ver vídeo atual' })).toHaveCount(0);
+  await exerciseDialog.locator('input[type=file]').setInputFiles({ name: 'novo.mp4', mimeType: 'video/mp4', buffer: Buffer.from('video') });
+  await exerciseDialog.getByRole('button', { name: 'Ver vídeo selecionado' }).click();
+  await expect(exerciseDialog.getByTitle('Vídeo selecionado')).toHaveAttribute('src', /^blob:/);
+  await exerciseDialog.getByRole('button', { name: 'Limpar seleção' }).click();
 
   await exerciseDialog.getByRole('button', { name: 'Cancelar' }).click();
   await page.goto('/trainings');
@@ -43,6 +48,54 @@ test('cadastros exibem os campos opcionais e não pedem carga planejada', async 
   const trainingDialog = page.getByRole('dialog', { name: 'Criar treino' });
   await expect(trainingDialog).toBeVisible();
   await expect(trainingDialog.getByLabel('Orientação geral (opcional)')).toBeVisible();
+});
+
+test('personal confere, valida, troca e remove o vídeo de um exercício próprio', async ({ page, isMobile }) => {
+  const exercise = { id: 'ex-1', name: 'Agachamento', type: 'LEGS', rest: 30, series: 4, video: 'https://videos.example.com/original.mp4' };
+  await page.route(exercise.video, (route) => route.fulfill({ status: 404 }));
+  await page.route('http://localhost:3020/exercises**', (route) => route.fulfill({
+    json: route.request().method() === 'GET' ? { data: [exercise], total_documents: 1 } : exercise,
+  }));
+  await page.goto('/exercises');
+  const edit = async () => {
+    if (isMobile) {
+      await page.getByRole('button', { name: 'Editar Agachamento' }).click();
+    } else {
+      await page.getByRole('button', { name: 'more', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Editar' }).click();
+    }
+  };
+
+  await edit();
+  const dialog = page.getByRole('dialog', { name: 'Editar exercício' });
+  const fileInput = dialog.locator('input[type=file]');
+  await dialog.getByRole('button', { name: 'Ver vídeo atual' }).click();
+  await expect(dialog.getByTitle('Vídeo atual')).toHaveAttribute('src', exercise.video);
+  await expect(dialog.getByTitle('Vídeo atual')).toBeInViewport({ ratio: 0.95 });
+  await expect(dialog.getByText('Não foi possível reproduzir o vídeo.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Ocultar vídeo atual' }).click();
+  await fileInput.setInputFiles({ name: 'grande.mp4', mimeType: 'video/mp4', buffer: Buffer.alloc(20 * 1024 * 1024 + 1) });
+  await expect(dialog.getByRole('alert')).toHaveText('O vídeo deve ter até 20 MB.');
+  await expect(dialog.getByRole('button', { name: 'Salvar' })).toBeDisabled();
+  await fileInput.setInputFiles({ name: 'novo.mp4', mimeType: 'video/mp4', buffer: Buffer.from('video') });
+  await expect(dialog.getByText('Arquivo selecionado: novo.mp4')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Ver vídeo selecionado' }).click();
+  await expect(dialog.getByTitle('Vídeo selecionado')).toHaveAttribute('src', /^blob:/);
+  const waitForUpdate = () => page.waitForRequest((request) => request.url().endsWith('/exercises/ex-1') && request.method() === 'PUT');
+  const replacement = waitForUpdate();
+  await dialog.getByRole('button', { name: 'Salvar' }).click();
+  const request = await replacement;
+  expect(request.headers()['content-type']).toContain('multipart/form-data');
+  expect(request.postData()).toContain('name="video"; filename="novo.mp4"');
+  await expect(dialog).toBeHidden();
+
+  await edit();
+  await dialog.getByRole('button', { name: 'Remover vídeo' }).click();
+  await expect(dialog.getByText('O vídeo será removido ao salvar.')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Ver vídeo atual' })).toHaveCount(0);
+  const removal = waitForUpdate();
+  await dialog.getByRole('button', { name: 'Salvar' }).click();
+  expect((await removal).postDataJSON()).toMatchObject({ remove_video: true, rest: 30, series: 4 });
 });
 
 test('personal configura instruções e progressão de um exercício padrão na ficha', async ({ page }) => {

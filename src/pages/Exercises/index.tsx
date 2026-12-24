@@ -7,11 +7,12 @@ import FloatingButton from '../../components/FloatingButton';
 import SearchInput from '../../components/forms/SearchInput';
 import ItemsMenu from '../../components/table/ItemsMenu';
 import Template from '../../components/Template';
-import { Exercise, ExerciseInput, exerciseCategories } from '../../domain/types';
+import { Exercise, ExerciseInput, ExerciseVideoInput, exerciseCategories } from '../../domain/types';
 import { tokens } from '../../theme';
 import api from '../@shared/api';
 import { paginationModel } from '../@shared/pagination';
 import ExerciseForm from './ExerciseForm';
+import { exerciseVideoRequest } from './exerciseVideoRequest';
 import { handleOpenNotification, SNACKBAR_TYPES } from '../../components/MySnackbar';
 
 const URL = '/exercises';
@@ -42,13 +43,12 @@ export default function Exercises() {
   useEffect(() => { fetchItems(); }, [fetchItems]);
 
   const edit = (id: GridRowId) => { setEditing(items.find((item) => item.id === id.toString())); setFormOpen(true); };
-  const submit = async (exercise: ExerciseInput) => {
-    const payload: ExerciseInput = { ...exercise, rest: Number(exercise.rest), series: Number(exercise.series) };
-    try {
-      if (editing?.id) await api.put(`${URL}/${editing.id}`, payload); else await api.post(URL, payload);
-      handleOpenNotification(editing ? 'Exercício atualizado com sucesso.' : 'Exercício criado com sucesso.', SNACKBAR_TYPES.success);
-      setFormOpen(false); setEditing(undefined); await fetchItems();
-    } catch (requestError) { handleOpenNotification('Não foi possível salvar o exercício.', SNACKBAR_TYPES.error); throw requestError; }
+  const submit = async (exercise: ExerciseInput & ExerciseVideoInput) => {
+    const { payload, config } = exerciseVideoRequest({ ...exercise });
+    if (editing?.id) await api.put(`${URL}/${editing.id}`, payload, config);
+    else await api.post(URL, payload, config);
+    handleOpenNotification(editing ? 'Exercício atualizado com sucesso.' : 'Exercício criado com sucesso.', SNACKBAR_TYPES.success);
+    setFormOpen(false); setEditing(undefined); await fetchItems();
   };
   const confirmDelete = async (confirm: boolean) => {
     if (confirm && deleteId) {
