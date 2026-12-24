@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { AssignmentOutlined, FormatListNumbered, StraightenOutlined } from '@mui/icons-material';
 import { Alert, Button, FormControlLabel, Grid, Stack, Switch, TextField, Typography } from '@mui/material';
@@ -8,9 +8,11 @@ import Modal from '../../components/Modal';
 import type { AnamnesisAnswers } from '../../domain/studentAnamnesis';
 import type { MeasurementInput } from '../../domain/studentMeasurements';
 import { User } from '../../domain/types';
+import get_erros_message from '../../erros/get_erros_message';
 import AnamnesisDialog from './AnamnesisDialog';
 import MeasurementsDialog from './MeasurementsDialog';
 import ShowTrainings from './ShowTrainings';
+import { whatsappNumber } from './studentAccessWhatsapp';
 
 interface StudentsFormProps {
   user?: User | null;
@@ -27,7 +29,11 @@ const studentSchema = (editing: boolean) => yup.object({
     .test('confirmation-required', 'Repita a senha.', (value, { parent }) => Boolean(value) || (editing && !parent.password))
     .test('confirmation-match', 'As senhas não coincidem.', (value, { parent }) => !value || value === parent.password)
     .default(''),
-  phone: yup.string().required('Informe o celular.'),
+  phone: yup.string().required('Informe o celular.').test(
+    'whatsapp-number',
+    'Informe um celular com DDD ou use + seguido do código do país.',
+    (value) => editing || !value || Boolean(whatsappNumber(value)),
+  ),
   birthdate: yup.string().required('Informe a data de nascimento.'),
   weight: yup.number().typeError('Informe um número.').min(1, 'Informe um peso válido.').required(),
   height: yup.number().typeError('Informe um número.').min(1, 'Informe uma altura válida.').required(),
@@ -52,6 +58,7 @@ const emptyUser: StudentFormValues = {
 export default function StudentsForm({ user, isOpen, onSubmit, handleClose }: StudentsFormProps) {
   const editing = Boolean(user?.id);
   const [submitError, setSubmitError] = useState('');
+  const submitErrorRef = useRef<HTMLDivElement>(null);
   const [anamnesisOpen, setAnamnesisOpen] = useState(false);
   const [anamnesisDraft, setAnamnesisDraft] = useState<AnamnesisAnswers>();
   const [anamnesisSaved, setAnamnesisSaved] = useState(false);
@@ -79,6 +86,10 @@ export default function StudentsForm({ user, isOpen, onSubmit, handleClose }: St
     }
   }, [isOpen, reset, user]);
 
+  useEffect(() => {
+    if (submitError) submitErrorRef.current?.focus();
+  }, [submitError]);
+
   const close = () => {
     if ((isDirty || anamnesisDraft || initialMeasurement) && !window.confirm('Descartar as alterações deste aluno?')) return;
     handleClose();
@@ -87,10 +98,15 @@ export default function StudentsForm({ user, isOpen, onSubmit, handleClose }: St
   const submit = handleSubmit(async (values) => {
     setSubmitError('');
     try { await onSubmit(values, { anamnesis: anamnesisDraft, initialMeasurement }); }
-    catch { setSubmitError('Revise os campos e tente novamente. Seus dados permanecem no formulário.'); }
+    catch (requestError: any) {
+      const detail = requestError?.response?.data?.message;
+      setSubmitError(detail?.length
+        ? `Não foi possível salvar o aluno. ${get_erros_message(detail)}`
+        : 'Não foi possível salvar o aluno. Tente novamente.');
+    }
   });
 
-  const field = (name: keyof StudentFormValues, label: string, options: { type?: string; required?: boolean } = {}) => (
+  const field = (name: keyof StudentFormValues, label: string, options: { type?: string; required?: boolean; helperText?: string } = {}) => (
     <Controller name={name} control={control} render={({ field: input }) => (
       <TextField
         {...input}
@@ -99,7 +115,7 @@ export default function StudentsForm({ user, isOpen, onSubmit, handleClose }: St
         required={options.required !== false}
         fullWidth
         error={Boolean(errors[name])}
-        helperText={errors[name]?.message as string | undefined}
+        helperText={errors[name]?.message ?? options.helperText}
         onChange={(event) => input.onChange(options.type === 'number' ? Number(event.target.value) : event.target.value)}
         InputLabelProps={options.type === 'date' ? { shrink: true } : undefined}
       />
@@ -107,9 +123,15 @@ export default function StudentsForm({ user, isOpen, onSubmit, handleClose }: St
   );
 
   return (<>
-    <Modal open={isOpen} title={editing ? 'Editar aluno' : 'Cadastrar aluno'} handleClose={close} handleSubmit={submit} submitting={isSubmitting}>
+    <Modal
+      open={isOpen}
+      title={editing ? 'Editar aluno' : 'Cadastrar aluno'}
+      handleClose={close}
+      handleSubmit={submit}
+      submitting={isSubmitting}
+    >
       <Grid container spacing={2} sx={{ pt: 0.5 }}>
-        {submitError && <Grid item xs={12}><Alert severity="error">{submitError}</Alert></Grid>}
+        {submitError && <Grid item xs={12}><Alert ref={submitErrorRef} tabIndex={-1} severity="error">{submitError}</Alert></Grid>}
         {editing && (
           <Grid item xs={12}>
             <Button type="button" variant="outlined" startIcon={<FormatListNumbered />} disabled={isSubmitting} onClick={() => setTrainingsOpen(true)}>
@@ -121,7 +143,10 @@ export default function StudentsForm({ user, isOpen, onSubmit, handleClose }: St
         <Grid item xs={12}>{field('email', 'E-mail', { type: 'email' })}</Grid>
         <Grid item xs={12} md={6}>{field('password', 'Senha', { type: 'password', required: !editing })}</Grid>
         <Grid item xs={12} md={6}>{field('confirm_password', 'Repetir senha', { type: 'password', required: !editing })}</Grid>
-        <Grid item xs={12} md={6}>{field('phone', 'Celular')}</Grid>
+        <Grid item xs={12} md={6}>{field('phone', 'Celular', {
+          type: 'tel',
+          helperText: editing ? undefined : 'Informe o DDD do celular usado no WhatsApp.',
+        })}</Grid>
         <Grid item xs={12} md={6}>{field('birthdate', 'Data de nascimento', { type: 'date' })}</Grid>
         <Grid item xs={12} md={4}>{field('weight', 'Peso (kg)', { type: 'number' })}</Grid>
         <Grid item xs={12} md={4}>{field('height', 'Altura (cm)', { type: 'number' })}</Grid>

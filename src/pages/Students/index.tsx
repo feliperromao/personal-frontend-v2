@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { DeleteOutline, EditOutlined, FormatListNumbered, NavigateBefore, NavigateNext, Replay } from '@mui/icons-material';
-import { Alert, Box, Button, IconButton, MenuItem, Paper, Skeleton, Stack, Typography, useMediaQuery, useTheme } from '@mui/material';
+import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, IconButton, MenuItem, Paper, Skeleton, Stack, Typography, useMediaQuery, useTheme } from '@mui/material';
 import { DataGrid, GridColDef, GridPaginationModel, GridRowId } from '@mui/x-data-grid';
 import DeleteDialog from '../../components/DeleteDialog';
 import FloatingButton from '../../components/FloatingButton';
@@ -8,12 +8,12 @@ import SearchInput from '../../components/forms/SearchInput';
 import ItemsMenu from '../../components/table/ItemsMenu';
 import Template from '../../components/Template';
 import { User } from '../../domain/types';
-import get_erros_message from '../../erros/get_erros_message';
 import { tokens } from '../../theme';
 import api from '../@shared/api';
 import { paginationModel } from '../@shared/pagination';
 import ShowTrainings from './ShowTrainings';
 import UserForm, { type StudentFormDrafts, type StudentFormValues } from './StudentsForm';
+import { studentAccessWhatsappUrl } from './studentAccessWhatsapp';
 import { handleOpenNotification, SNACKBAR_TYPES } from '../../components/MySnackbar';
 
 const URL = '/students';
@@ -31,6 +31,9 @@ export default function Students() {
   const [editing, setEditing] = useState<User>();
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [trainingStudent, setTrainingStudent] = useState<User>();
+  const [pendingWhatsappUrl, setPendingWhatsappUrl] = useState<string>();
+  const whatsappTitleId = useId();
+  const whatsappDescriptionId = useId();
 
   const fetchUsers = useCallback(async () => {
     setLoading(true); setError('');
@@ -50,27 +53,39 @@ export default function Students() {
   };
 
   const submit = async (values: StudentFormValues, { anamnesis, initialMeasurement }: StudentFormDrafts) => {
-    try {
-      const { show_measurements, ...studentValues } = values;
-      const visibility = show_measurements !== (editing?.show_measurements === true) ? { show_measurements } : {};
-      if (editing?.id) {
-        const { password, confirm_password, ...profile } = studentValues;
-        const payload = { ...profile, ...visibility, ...(password && { password, confirm_password }) };
-        await api.put(`${URL}/${editing.id}`, payload);
-      } else {
-        await api.post(URL, {
-          ...studentValues,
-          ...visibility,
-          ...(anamnesis && { anamnesis }),
-          ...(initialMeasurement && { initial_measurement: initialMeasurement }),
-        });
-      }
-      handleOpenNotification(editing ? 'Aluno atualizado com sucesso.' : 'Aluno cadastrado com sucesso.', SNACKBAR_TYPES.success);
-      setFormOpen(false); setEditing(undefined); await fetchUsers();
-    } catch (requestError: any) {
-      handleOpenNotification(`Não foi possível salvar o aluno. ${get_erros_message(requestError?.response?.data?.message || [])}`, SNACKBAR_TYPES.error);
-      throw requestError;
+    const { show_measurements, ...studentValues } = values;
+    const visibility = show_measurements !== (editing?.show_measurements === true) ? { show_measurements } : {};
+    if (editing?.id) {
+      const { password, confirm_password, ...profile } = studentValues;
+      const payload = { ...profile, ...visibility, ...(password && { password, confirm_password }) };
+      await api.put(`${URL}/${editing.id}`, payload);
+    } else {
+      await api.post(URL, {
+        ...studentValues,
+        ...visibility,
+        ...(anamnesis && { anamnesis }),
+        ...(initialMeasurement && { initial_measurement: initialMeasurement }),
+      });
     }
+
+    const whatsappUrl = editing?.id ? undefined : studentAccessWhatsappUrl(values);
+    if (whatsappUrl) {
+      setPendingWhatsappUrl(whatsappUrl);
+    } else {
+      handleOpenNotification(editing ? 'Aluno atualizado com sucesso.' : 'Aluno cadastrado com sucesso.', SNACKBAR_TYPES.success);
+    }
+    setFormOpen(false);
+    setEditing(undefined);
+
+    await fetchUsers();
+  };
+
+  const dismissWhatsapp = () => setPendingWhatsappUrl(undefined);
+
+  const openWhatsapp = () => {
+    if (!pendingWhatsappUrl) return;
+    window.open(pendingWhatsappUrl, '_blank', 'noopener,noreferrer');
+    dismissWhatsapp();
   };
 
   const confirmDelete = async (confirm: boolean) => {
@@ -136,6 +151,26 @@ export default function Students() {
 
       {trainingStudent?.id && <ShowTrainings key={trainingStudent.id} studentId={trainingStudent.id} studentName={trainingStudent.name} handleClose={() => setTrainingStudent(undefined)} />}
       <UserForm user={editing} isOpen={formOpen} onSubmit={submit} handleClose={() => { setFormOpen(false); setEditing(undefined); }} />
+      <Dialog
+        open={Boolean(pendingWhatsappUrl)}
+        onClose={dismissWhatsapp}
+        fullWidth
+        maxWidth="xs"
+        aria-labelledby={whatsappTitleId}
+        aria-describedby={whatsappDescriptionId}
+        slotProps={{ paper: { role: 'alertdialog' } }}
+      >
+        <DialogTitle id={whatsappTitleId}>Aluno cadastrado</DialogTitle>
+        <DialogContent>
+          <DialogContentText id={whatsappDescriptionId}>
+            Deseja enviar o link de acesso, o e-mail e a senha inicial do aluno pelo WhatsApp?
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={dismissWhatsapp} autoFocus>Agora não</Button>
+          <Button onClick={openWhatsapp} variant="contained">Abrir WhatsApp</Button>
+        </DialogActions>
+      </Dialog>
       <DeleteDialog title="Excluir aluno" handleCloseDeleteDialog={confirmDelete} isOpen={Boolean(deleteId)} />
       <FloatingButton onClick={() => { setEditing(undefined); setFormOpen(true); }} />
     </Template>

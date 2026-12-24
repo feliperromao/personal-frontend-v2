@@ -32,6 +32,7 @@ test.beforeEach(async ({ page }) => {
     json: { data: [student], total_documents: 1 },
   }));
   await page.route(studentUrl, (route) => route.fulfill({ json: student }));
+  await page.context().route('https://wa.me/**', (route) => route.fulfill({ body: 'WhatsApp' }));
 });
 
 async function openEditDialog(page: Page, isMobile: boolean) {
@@ -60,6 +61,7 @@ test('salva os dados do aluno sem enviar metadados nem senhas vazias', async ({ 
   expect(request.postDataJSON()).toEqual({ ...profile, name: 'Ana Lima Costa', show_workout_timer: true, show_anamnesis: false });
   await expect(dialog).toBeHidden();
   await expect(page.getByText('Aluno atualizado com sucesso.')).toBeVisible();
+  await expect(page.getByRole('alertdialog', { name: 'Aluno cadastrado' })).toBeHidden();
 });
 
 test('pede confirmação e envia a nova senha quando os campos coincidem', async ({ page, isMobile }) => {
@@ -85,20 +87,26 @@ test('pede confirmação e envia a nova senha quando os campos coincidem', async
   await expect(dialog).toBeHidden();
 });
 
-test('guarda a ficha no formulário e envia a anamnese ao cadastrar o aluno', async ({ page }) => {
-  await page.route(studentsUrl, (route) => route.fulfill({ status: 201, json: { data: student } }));
+test('salva a anamnese e abre o WhatsApp em outra aba após a confirmação', async ({ page }) => {
+  let createStatus = 400;
+  await page.route(studentsUrl, (route) => route.fulfill({
+    status: createStatus,
+    json: createStatus === 201 ? { data: student } : { message: 'Este e-mail já está em uso.' },
+  }));
   await page.goto('/students');
   await page.getByRole('button', { name: 'Adicionar' }).click();
 
   const dialog = page.getByRole('dialog', { name: 'Cadastrar aluno' });
   await expect(dialog.getByLabel(workoutTimerLabel)).not.toBeChecked();
   await expect(dialog.getByLabel(anamnesisAccessLabel)).not.toBeChecked();
-  const password = 'senha-inicial-segura';
+  const password = 'Senha & 100% + ação?';
+  const email = 'ana+aluna@example.com';
+  const phone = '(85) 99999-9999';
   await dialog.getByLabel('Nome').fill(profile.name);
-  await dialog.getByLabel('E-mail').fill(profile.email);
+  await dialog.getByLabel('E-mail').fill(email);
   await dialog.getByLabel(/^Senha/).fill(password);
   await dialog.getByLabel('Repetir senha').fill(password);
-  await dialog.getByLabel('Celular').fill(profile.phone);
+  await dialog.getByLabel('Celular').fill('99999-9999');
   await dialog.getByLabel('Data de nascimento').fill(profile.birthdate);
   await dialog.getByLabel('Peso (kg)').fill(String(profile.weight));
   await dialog.getByLabel('Altura (cm)').fill(String(profile.height));
@@ -112,13 +120,28 @@ test('guarda a ficha no formulário e envia a anamnese ao cadastrar o aluno', as
   await expect(dialog.getByLabel('Nome')).toHaveValue(profile.name);
   await dialog.getByLabel(anamnesisAccessLabel).check();
 
+  const save = dialog.getByRole('button', { name: 'Salvar', exact: true });
+  const whatsappConfirmation = page.getByRole('alertdialog', { name: 'Aluno cadastrado' });
+  await save.click();
+  await expect(dialog.getByText('Informe um celular com DDD ou use + seguido do código do país.')).toBeVisible();
+  await dialog.getByLabel('Celular').fill(phone);
+  await save.click();
+  const error = dialog.getByRole('alert');
+  await expect(error).toHaveText('Não foi possível salvar o aluno. Este e-mail já está em uso.');
+  await expect(error).toBeFocused();
+  await expect(page).toHaveURL(/\/students$/);
+  await expect(whatsappConfirmation).toBeHidden();
+
+  createStatus = 201;
   const [request] = await Promise.all([
     page.waitForRequest(studentsUrl),
-    dialog.getByRole('button', { name: 'Salvar' }).click(),
+    save.click(),
   ]);
   expect(request.method()).toBe('POST');
   expect(request.postDataJSON()).toEqual({
     ...profile,
+    email,
+    phone,
     password,
     confirm_password: password,
     show_workout_timer: false,
@@ -126,6 +149,22 @@ test('guarda a ficha no formulário e envia a anamnese ao cadastrar o aluno', as
     anamnesis: { goals: 'Melhorar o condicionamento' },
   });
   await expect(dialog).toBeHidden();
+  await expect(whatsappConfirmation).toBeVisible();
+  await expect(whatsappConfirmation.getByRole('button', { name: 'Agora não' })).toBeFocused();
+  await expect(page).toHaveURL(/\/students$/);
+  const [whatsappTab] = await Promise.all([
+    page.context().waitForEvent('page'),
+    whatsappConfirmation.getByRole('button', { name: 'Abrir WhatsApp' }).click(),
+  ]);
+  await expect(whatsappConfirmation).toBeHidden();
+  await expect(page).toHaveURL(/\/students$/);
+  await expect(whatsappTab).toHaveURL(/^https:\/\/wa\.me\/5585999999999\?/);
+  expect(new URL(whatsappTab.url()).searchParams.get('text')).toBe([
+    'Seu acesso ao MyPersonal foi criado',
+    'acesse: https://www.mypersonal.app.br/login',
+    `email: ${email}`,
+    `senha: ${password}`,
+  ].join('\n'));
 });
 
 test('edita a ficha separadamente e revoga o acesso pelo cadastro', async ({ page, isMobile }) => {
@@ -158,7 +197,7 @@ test('edita a ficha separadamente e revoga o acesso pelo cadastro', async ({ pag
   expect(request.postDataJSON()).not.toHaveProperty('anamnesis');
 });
 
-test('guarda a primeira medida junto com o cadastro', async ({ page }) => {
+test('salva a primeira medida mesmo quando o personal dispensa o envio pelo WhatsApp', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-11-19T12:00:00-03:00'));
   await page.route(studentsUrl, (route) => route.fulfill({ status: 201, json: { data: student } }));
   await page.goto('/students');
@@ -180,20 +219,25 @@ test('guarda a primeira medida junto com o cadastro', async ({ page }) => {
   await dialog.getByLabel('E-mail').fill(profile.email);
   await dialog.getByLabel(/^Senha/).fill('senha-inicial-segura');
   await dialog.getByLabel('Repetir senha').fill('senha-inicial-segura');
-  await dialog.getByLabel('Celular').fill(profile.phone);
+  await dialog.getByLabel('Celular').fill('+55 (85) 99999-9999');
   await dialog.getByLabel('Data de nascimento').fill(profile.birthdate);
   await dialog.getByLabel('Peso (kg)').fill(String(profile.weight));
   await dialog.getByLabel('Altura (cm)').fill(String(profile.height));
   await access.check();
   const [request] = await Promise.all([
     page.waitForRequest(studentsUrl),
-    dialog.getByRole('button', { name: 'Salvar' }).click(),
+    dialog.getByRole('button', { name: 'Salvar', exact: true }).click(),
   ]);
   expect(request.postDataJSON()).toMatchObject({
     show_measurements: true,
     initial_measurement: { measured_on: '2026-11-19', waist_cm: 78.25 },
   });
+  const whatsappConfirmation = page.getByRole('alertdialog', { name: 'Aluno cadastrado' });
+  await whatsappConfirmation.getByRole('button', { name: 'Agora não' }).click();
+  await expect(whatsappConfirmation).toBeHidden();
   await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/\/students$/);
+  expect(page.context().pages()).toEqual([page]);
 });
 
 test('adiciona e corrige um registro sem sobrescrever a medição anterior', async ({ page, isMobile }) => {
