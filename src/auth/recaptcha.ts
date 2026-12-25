@@ -78,6 +78,9 @@ export function useRecaptcha(action: RecaptchaAction, online: boolean) {
 }
 
 export function recaptchaErrorMessage(error: unknown) {
+  if (isAxiosError(error) && error.response?.status === 429) {
+    return 'Muitas tentativas. Aguarde alguns minutos e tente novamente.';
+  }
   const code = isAxiosError(error) ? error.response?.data?.code : undefined;
   if (code === 'RECAPTCHA_REJECTED') {
     return 'Não foi possível confirmar a verificação de segurança. Tente novamente.';
