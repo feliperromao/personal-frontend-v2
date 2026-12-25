@@ -108,7 +108,13 @@ function FileVideo({ url, file, title }: { url?: string; file?: File; title: str
       >
         Seu navegador não consegue reproduzir este vídeo.
       </Box>
-      {videoUrl && failedUrl === videoUrl && <Alert severity="warning" sx={{ mt: 1 }}>Não foi possível reproduzir o vídeo.</Alert>}
+      {videoUrl && failedUrl === videoUrl && (
+        <Alert severity="warning" sx={{ mt: 1 }}>
+          {url && URL.canParse(url) && new URL(url).searchParams.has('Key-Pair-Id')
+            ? 'Não foi possível reproduzir o vídeo. Reabra esta tela para atualizar o acesso.'
+            : 'Não foi possível reproduzir o vídeo.'}
+        </Alert>
+      )}
     </>
   );
 }
