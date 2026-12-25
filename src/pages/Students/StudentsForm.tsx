@@ -24,11 +24,6 @@ interface StudentsFormProps {
 const studentSchema = (editing: boolean) => yup.object({
   name: yup.string().trim().min(5, 'Informe pelo menos 5 caracteres.').required('Informe o nome.'),
   email: yup.string().email('Informe um e-mail válido.').required('Informe o e-mail.'),
-  password: yup.string().test('password-required', 'Informe uma senha.', (value) => editing || Boolean(value)).test('password-size', 'A senha deve ter pelo menos 8 caracteres.', (value) => !value || value.length >= 8).default(''),
-  confirm_password: yup.string()
-    .test('confirmation-required', 'Repita a senha.', (value, { parent }) => Boolean(value) || (editing && !parent.password))
-    .test('confirmation-match', 'As senhas não coincidem.', (value, { parent }) => !value || value === parent.password)
-    .default(''),
   phone: yup.string().required('Informe o celular.').test(
     'whatsapp-number',
     'Informe um celular com DDD ou use + seguido do código do país.',
@@ -51,7 +46,7 @@ export interface StudentFormDrafts {
 }
 
 const emptyUser: StudentFormValues = {
-  name: '', email: '', password: '', confirm_password: '', phone: '', birthdate: '',
+  name: '', email: '', phone: '', birthdate: '',
   weight: 0, height: 0, monthly_value_brl: 0, blocked: false, show_workout_timer: false, show_anamnesis: false, show_measurements: false,
 };
 
@@ -77,7 +72,7 @@ export default function StudentsForm({ user, isOpen, onSubmit, handleClose }: St
     setInitialMeasurement(undefined);
     if (isOpen) {
       reset(user ? {
-        ...emptyUser, ...user, password: '', confirm_password: '',
+        ...emptyUser, ...user,
         show_workout_timer: user.show_workout_timer === true,
         show_anamnesis: user.show_anamnesis === true,
         show_measurements: user.show_measurements === true,
@@ -141,11 +136,9 @@ export default function StudentsForm({ user, isOpen, onSubmit, handleClose }: St
         )}
         <Grid item xs={12}>{field('name', 'Nome')}</Grid>
         <Grid item xs={12}>{field('email', 'E-mail', { type: 'email' })}</Grid>
-        <Grid item xs={12} md={6}>{field('password', 'Senha', { type: 'password', required: !editing })}</Grid>
-        <Grid item xs={12} md={6}>{field('confirm_password', 'Repetir senha', { type: 'password', required: !editing })}</Grid>
         <Grid item xs={12} md={6}>{field('phone', 'Celular', {
           type: 'tel',
-          helperText: editing ? undefined : 'Informe o DDD do celular usado no WhatsApp.',
+          helperText: editing ? undefined : 'Informe o DDD do celular.',
         })}</Grid>
         <Grid item xs={12} md={6}>{field('birthdate', 'Data de nascimento', { type: 'date' })}</Grid>
         <Grid item xs={12} md={4}>{field('weight', 'Peso (kg)', { type: 'number' })}</Grid>

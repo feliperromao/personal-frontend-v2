@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useId, useState } from 'react';
-import { DeleteOutline, EditOutlined, FormatListNumbered, NavigateBefore, NavigateNext, Replay } from '@mui/icons-material';
-import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, IconButton, MenuItem, Paper, Skeleton, Stack, Typography, useMediaQuery, useTheme } from '@mui/material';
+import { useCallback, useEffect, useState } from 'react';
+import { DeleteOutline, EditOutlined, FormatListNumbered, LinkOutlined, NavigateBefore, NavigateNext, Replay } from '@mui/icons-material';
+import { Alert, Box, Button, IconButton, MenuItem, Paper, Skeleton, Stack, Typography, useMediaQuery, useTheme } from '@mui/material';
 import { DataGrid, GridColDef, GridPaginationModel, GridRowId } from '@mui/x-data-grid';
 import DeleteDialog from '../../components/DeleteDialog';
 import FloatingButton from '../../components/FloatingButton';
@@ -13,7 +13,7 @@ import api from '../@shared/api';
 import { paginationModel } from '../@shared/pagination';
 import ShowTrainings from './ShowTrainings';
 import UserForm, { type StudentFormDrafts, type StudentFormValues } from './StudentsForm';
-import { studentAccessWhatsappUrl } from './studentAccessWhatsapp';
+import AccessLinkDialog from '../../components/AccessLinkDialog';
 import { handleOpenNotification, SNACKBAR_TYPES } from '../../components/MySnackbar';
 
 const URL = '/students';
@@ -31,9 +31,7 @@ export default function Students() {
   const [editing, setEditing] = useState<User>();
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [trainingStudent, setTrainingStudent] = useState<User>();
-  const [pendingWhatsappUrl, setPendingWhatsappUrl] = useState<string>();
-  const whatsappTitleId = useId();
-  const whatsappDescriptionId = useId();
+  const [accessStudent, setAccessStudent] = useState<User>();
 
   const fetchUsers = useCallback(async () => {
     setLoading(true); setError('');
@@ -56,36 +54,22 @@ export default function Students() {
     const { show_measurements, ...studentValues } = values;
     const visibility = show_measurements !== (editing?.show_measurements === true) ? { show_measurements } : {};
     if (editing?.id) {
-      const { password, confirm_password, ...profile } = studentValues;
-      const payload = { ...profile, ...visibility, ...(password && { password, confirm_password }) };
-      await api.put(`${URL}/${editing.id}`, payload);
+      await api.put(`${URL}/${editing.id}`, { ...studentValues, ...visibility });
     } else {
-      await api.post(URL, {
+      const { data } = await api.post<{ data: User }>(URL, {
         ...studentValues,
         ...visibility,
         ...(anamnesis && { anamnesis }),
         ...(initialMeasurement && { initial_measurement: initialMeasurement }),
       });
+      if (!data.data.blocked) setAccessStudent(data.data);
     }
 
-    const whatsappUrl = editing?.id ? undefined : studentAccessWhatsappUrl(values);
-    if (whatsappUrl) {
-      setPendingWhatsappUrl(whatsappUrl);
-    } else {
-      handleOpenNotification(editing ? 'Aluno atualizado com sucesso.' : 'Aluno cadastrado com sucesso.', SNACKBAR_TYPES.success);
-    }
+    handleOpenNotification(editing ? 'Aluno atualizado com sucesso.' : 'Aluno cadastrado com sucesso.', SNACKBAR_TYPES.success);
     setFormOpen(false);
     setEditing(undefined);
 
     await fetchUsers();
-  };
-
-  const dismissWhatsapp = () => setPendingWhatsappUrl(undefined);
-
-  const openWhatsapp = () => {
-    if (!pendingWhatsappUrl) return;
-    window.open(pendingWhatsappUrl, '_blank', 'noopener,noreferrer');
-    dismissWhatsapp();
   };
 
   const confirmDelete = async (confirm: boolean) => {
@@ -100,13 +84,16 @@ export default function Students() {
     { field: 'name', headerName: 'Nome', flex: 1, minWidth: 220 },
     { field: 'email', headerName: 'E-mail', flex: 1, minWidth: 220 },
     { field: 'monthly_value_brl', headerName: 'Mensalidade', width: 150, valueFormatter: (value) => `R$ ${Number(value || 0).toFixed(2).replace('.', ',')}` },
-    { field: 'actions', type: 'actions', headerName: 'Ações', width: 90, getActions: ({ id }) => [
+    { field: 'actions', type: 'actions', headerName: 'Ações', width: 90, getActions: ({ id, row }) => [
       <ItemsMenu key={id} rowId={id} handleDelete={() => setDeleteId(id.toString())} handleEdit={() => edit(id)}>
-        {(closeMenu) => (
+        {(closeMenu) => (<>
           <MenuItem onClick={() => { closeMenu(); setTrainingStudent(users.find((user) => user.id === id.toString())); }}>
             <FormatListNumbered sx={{ mr: 1 }} />Ver treinos
           </MenuItem>
-        )}
+          <MenuItem disabled={row.blocked} onClick={() => { closeMenu(); setAccessStudent(row); }}>
+            <LinkOutlined sx={{ mr: 1 }} />Link de acesso
+          </MenuItem>
+        </>)}
       </ItemsMenu>,
     ] },
   ];
@@ -130,6 +117,7 @@ export default function Students() {
                 <Typography variant="body2" sx={{ mt: 1 }}>Mensalidade: R$ {Number(user.monthly_value_brl || 0).toFixed(2).replace('.', ',')}</Typography>
                 <Stack direction="row" justifyContent="flex-end" spacing={0.5} sx={{ mt: 1.5 }}>
                   <IconButton aria-label={`Ver treinos de ${user.name}`} onClick={() => setTrainingStudent(user)}><FormatListNumbered /></IconButton>
+                  <IconButton aria-label={`Link de acesso de ${user.name}`} disabled={user.blocked} onClick={() => setAccessStudent(user)}><LinkOutlined /></IconButton>
                   <IconButton aria-label={`Editar ${user.name}`} onClick={() => edit(user.id)}><EditOutlined /></IconButton>
                   <IconButton aria-label={`Excluir ${user.name}`} color="error" onClick={() => setDeleteId(user.id || null)}><DeleteOutline /></IconButton>
                 </Stack>
@@ -151,26 +139,7 @@ export default function Students() {
 
       {trainingStudent?.id && <ShowTrainings key={trainingStudent.id} studentId={trainingStudent.id} studentName={trainingStudent.name} handleClose={() => setTrainingStudent(undefined)} />}
       <UserForm user={editing} isOpen={formOpen} onSubmit={submit} handleClose={() => { setFormOpen(false); setEditing(undefined); }} />
-      <Dialog
-        open={Boolean(pendingWhatsappUrl)}
-        onClose={dismissWhatsapp}
-        fullWidth
-        maxWidth="xs"
-        aria-labelledby={whatsappTitleId}
-        aria-describedby={whatsappDescriptionId}
-        slotProps={{ paper: { role: 'alertdialog' } }}
-      >
-        <DialogTitle id={whatsappTitleId}>Aluno cadastrado</DialogTitle>
-        <DialogContent>
-          <DialogContentText id={whatsappDescriptionId}>
-            Deseja enviar o link de acesso, o e-mail e a senha inicial do aluno pelo WhatsApp?
-          </DialogContentText>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={dismissWhatsapp} autoFocus>Agora não</Button>
-          <Button onClick={openWhatsapp} variant="contained">Abrir WhatsApp</Button>
-        </DialogActions>
-      </Dialog>
+      {accessStudent?.id && <AccessLinkDialog name={accessStudent.name} endpoint={`${URL}/${accessStudent.id}/access-link`} onClose={() => setAccessStudent(undefined)} />}
       <DeleteDialog title="Excluir aluno" handleCloseDeleteDialog={confirmDelete} isOpen={Boolean(deleteId)} />
       <FloatingButton onClick={() => { setEditing(undefined); setFormOpen(true); }} />
     </Template>

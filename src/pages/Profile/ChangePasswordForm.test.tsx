@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material';
 import { axe } from 'jest-axe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -20,7 +21,7 @@ vi.mock('../../auth/recaptcha', async (importOriginal) => ({
 function renderForm() {
   return render(
     <ThemeProvider theme={appTheme}>
-      <PwaProvider><ChangePasswordForm /></PwaProvider>
+      <MemoryRouter><PwaProvider><ChangePasswordForm /></PwaProvider></MemoryRouter>
     </ThemeProvider>,
   );
 }
@@ -29,6 +30,7 @@ describe('ChangePasswordForm', () => {
   afterEach(() => vi.clearAllMocks());
 
   it('redefine a senha do usuário autenticado sem solicitar e-mail', async () => {
+    localStorage.setItem('auth-token', 'synthetic-test-session');
     vi.mocked(api.post).mockResolvedValue({ data: { message: 'Senha redefinida com sucesso.' } });
     const user = userEvent.setup();
     const { container } = renderForm();
@@ -44,7 +46,8 @@ describe('ChangePasswordForm', () => {
       confirm_password: 'nova-senha-segura',
       recaptcha_token: 'recaptcha-test-token',
     }));
-    expect(await screen.findByText('Senha redefinida com sucesso.')).toBeInTheDocument();
+    expect(await screen.findByText('Senha redefinida. Entre novamente para continuar.')).toBeInTheDocument();
+    expect(localStorage.getItem('auth-token')).toBeNull();
     expect(screen.queryByLabelText('E-mail')).not.toBeInTheDocument();
     expect((await axe(container)).violations).toHaveLength(0);
   });

@@ -7,19 +7,3 @@ export function whatsappNumber(phone: string): string | undefined {
   if (/^[1-9]\d{9,10}$/.test(digits)) return `55${digits}`;
   if (/^55[1-9]\d{9,10}$/.test(digits)) return digits;
 }
-
-export function studentAccessWhatsappUrl({ phone, email, password }: { phone: string; email: string; password: string }) {
-  const number = whatsappNumber(phone);
-  if (!number) return;
-
-  const message = [
-    'Seu acesso ao MyPersonal foi criado',
-    'acesse: https://www.mypersonal.app.br/login',
-    `email: ${email}`,
-    `senha: ${password}`,
-  ].join('\n');
-
-  const url = new URL(`https://wa.me/${number}`);
-  url.searchParams.set('text', message);
-  return url.href;
-}

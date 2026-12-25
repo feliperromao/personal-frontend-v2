@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Add, DeleteOutline, EditOutlined, Replay, SwitchAccessShortcutAdd } from '@mui/icons-material';
+import { Add, DeleteOutline, EditOutlined, LinkOutlined, Replay, SwitchAccessShortcutAdd } from '@mui/icons-material';
 import { Alert, Box, Button, Chip, IconButton, Paper, Skeleton, Stack, Typography, useMediaQuery, useTheme } from '@mui/material';
 import { DataGrid, GridActionsCellItem, GridColDef } from '@mui/x-data-grid';
 import { Link } from 'react-router-dom';
 import DeleteDialog from '../../../components/DeleteDialog';
+import AccessLinkDialog from '../../../components/AccessLinkDialog';
 import { handleOpenNotification, SNACKBAR_TYPES } from '../../../components/MySnackbar';
 import Template from '../../../components/Template';
 import ItemsMenu from '../../../components/table/ItemsMenu';
@@ -36,6 +37,7 @@ export default function AdminPersonals() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<PersonalAccount>();
   const [trialPersonal, setTrialPersonal] = useState<PersonalAccount>();
+  const [accessPersonal, setAccessPersonal] = useState<PersonalAccount>();
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
   const fetchPersonals = useCallback(async () => {
@@ -80,11 +82,12 @@ export default function AdminPersonals() {
   };
 
   const submit = async (values: PersonalAccountInput) => {
-    const { confirm_password: _confirmation, ...payload } = values;
-    if (!payload.password) delete (payload as { password?: string }).password;
     try {
-      if (editing) await api.put(`${URL}/${editing.id}`, payload);
-      else await api.post(URL, payload);
+      if (editing) await api.put(`${URL}/${editing.id}`, values);
+      else {
+        const { data } = await api.post<{ data: PersonalAccount }>(URL, values);
+        if (!data.data.blocked) setAccessPersonal(data.data);
+      }
       handleOpenNotification(editing ? 'Personal atualizado com sucesso.' : 'Personal cadastrado com sucesso.', SNACKBAR_TYPES.success);
       setFormOpen(false);
       setEditing(undefined);
@@ -127,10 +130,11 @@ export default function AdminPersonals() {
       ),
     },
     {
-      field: 'actions', type: 'actions', headerName: 'Ações', width: 110, getActions: ({ id }) => {
+      field: 'actions', type: 'actions', headerName: 'Ações', width: 150, getActions: ({ id }) => {
         const personal = personals.find((item) => item.id === id);
         if (!personal) return [];
         const actions = [];
+        if (!personal.blocked) actions.push(<GridActionsCellItem key="access" icon={<LinkOutlined />} label={`Link de acesso de ${personal.name}`} onClick={() => setAccessPersonal(personal)} />);
         if (trialPlans(personal).length > 0) actions.push(
           <GridActionsCellItem
             key="trial"
@@ -193,6 +197,7 @@ export default function AdminPersonals() {
                       Liberar teste
                     </Button>
                   )}
+                  <IconButton aria-label={`Link de acesso de ${personal.name}`} disabled={personal.blocked} onClick={() => setAccessPersonal(personal)}><LinkOutlined /></IconButton>
                   <IconButton aria-label={`Editar ${personal.name}`} onClick={() => openEdit(personal)}><EditOutlined /></IconButton>
                   <IconButton aria-label={`Excluir ${personal.name}`} color="error" onClick={() => setDeleteId(personal.id)}><DeleteOutline /></IconButton>
                 </Stack>
@@ -216,6 +221,7 @@ export default function AdminPersonals() {
       </Stack>
 
       <PersonalForm personal={editing} subscriptions={subscriptions} open={formOpen} onClose={() => { setFormOpen(false); setEditing(undefined); }} onSubmit={submit} />
+      {accessPersonal && <AccessLinkDialog name={accessPersonal.name} endpoint={`${URL}/${accessPersonal.id}/access-link`} onClose={() => setAccessPersonal(undefined)} />}
       {trialPersonal && <TrialForm personal={trialPersonal} plans={trialPlans(trialPersonal)} onClose={() => setTrialPersonal(undefined)} onGranted={trialGranted} />}
       <DeleteDialog title="Excluir personal" isOpen={Boolean(deleteId)} handleCloseDeleteDialog={confirmDelete} />
     </Template>

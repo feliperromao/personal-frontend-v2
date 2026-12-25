@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('aluno pode abrir o formulário pelo aviso e dispensá-lo ao alterar a senha', async ({ page }, testInfo) => {
+test('aluno com senha inicial é redirecionado e precisa entrar novamente após a troca', async ({ page }, testInfo) => {
   await page.addInitScript(() => {
     if (localStorage.getItem('user')) return;
     localStorage.setItem('auth-token', 'e2e-token');
@@ -35,13 +35,8 @@ test('aluno pode abrir o formulário pelo aviso e dispensá-lo ao alterar a senh
   });
 
   await page.goto('/my-workouts');
-  await expect(page.getByText('É necessário alterar a senha', { exact: true })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
-  await page.screenshot({ path: testInfo.outputPath('password-change-notice.png') });
-  await page.getByRole('link', { name: 'Alterar senha' }).click();
-  await expect(page).toHaveURL(/\/profile#alterar-senha$/);
-  await expect(page.getByRole('heading', { name: 'Senha de acesso' })).toBeFocused();
-  await expect(page.getByRole('heading', { name: 'Sua conta' })).toBeVisible();
+  await expect(page).toHaveURL(/\/trocar-senha$/);
+  await expect(page.getByRole('heading', { name: 'Troque sua senha inicial' })).toBeVisible();
   await expect(page.getByLabel('Senha atual')).toBeVisible();
   await expect(page.getByLabel('Nova senha', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Confirmar nova senha')).toBeVisible();
@@ -52,14 +47,13 @@ test('aluno pode abrir o formulário pelo aviso e dispensá-lo ao alterar a senh
   await page.getByLabel('Nova senha', { exact: true }).fill('nova-senha-segura');
   await page.getByLabel('Confirmar nova senha').fill('nova-senha-segura');
   await page.getByRole('button', { name: 'Salvar nova senha' }).click();
-  await expect(page.getByText('Senha redefinida com sucesso.')).toBeVisible();
-
-  await page.goto('/my-workouts');
-  await expect(page.getByRole('heading', { name: 'Meus treinos' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Alterar senha' })).toHaveCount(0);
+  await expect(page.getByText('Senha redefinida. Entre novamente para continuar.')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('auth-token'))).toBeNull();
+  await page.getByRole('link', { name: 'Entrar' }).click();
+  await expect(page).toHaveURL(/\/login$/);
 });
 
-test('personal com pagamento pendente pode abrir o formulário pela assinatura', async ({ page }) => {
+test('personal com senha inicial troca a senha antes de acessar a assinatura', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('auth-token', 'e2e-token');
     localStorage.setItem('user', JSON.stringify({
@@ -78,7 +72,6 @@ test('personal com pagamento pendente pode abrir o formulário pela assinatura',
   await page.route('**/billing/plans', (route) => route.fulfill({ json: [] }));
 
   await page.goto('/assinatura');
-  await expect(page.getByRole('heading', { name: 'Ative seu plano' })).toBeVisible();
-  await page.getByRole('link', { name: 'Alterar senha' }).click();
-  await expect(page.getByRole('heading', { name: 'Senha de acesso' })).toBeFocused();
+  await expect(page).toHaveURL(/\/trocar-senha$/);
+  await expect(page.getByRole('heading', { name: 'Senha de acesso' })).toBeVisible();
 });

@@ -4,10 +4,10 @@ import { LockResetOutlined } from '@mui/icons-material';
 import { Alert, Box, Button, CircularProgress, Paper, Stack, TextField, Typography } from '@mui/material';
 import { isAxiosError } from 'axios';
 import { Controller, useForm } from 'react-hook-form';
+import { Link } from 'react-router-dom';
 import * as yup from 'yup';
 import RecaptchaNotice from '../../auth/RecaptchaNotice';
 import { recaptchaErrorMessage, useRecaptcha } from '../../auth/recaptcha';
-import { clearPasswordChangeReminder } from '../../auth/sessionUser';
 import { usePwa } from '../../platform/PwaContext';
 import { tokens } from '../../theme';
 import api from '../@shared/api';
@@ -44,9 +44,12 @@ export default function ChangePasswordForm() {
     try {
       const recaptcha_token = await getRecaptchaToken();
       await api.post('/auth/change-password', { ...values, recaptcha_token });
-      clearPasswordChangeReminder(token);
+      if (token === localStorage.getItem('auth-token')) {
+        localStorage.removeItem('auth-token');
+        localStorage.removeItem('user');
+      }
       reset();
-      setSuccess('Senha redefinida com sucesso.');
+      setSuccess('Senha redefinida. Entre novamente para continuar.');
     } catch (requestError) {
       const response = isAxiosError(requestError) ? requestError.response : undefined;
       setError(recaptchaErrorMessage(requestError) ?? (
@@ -71,9 +74,9 @@ export default function ChangePasswordForm() {
 
       {!online && <Alert severity="warning" sx={{ mb: 2 }}>Você está sem conexão. A senha poderá ser alterada quando a internet retornar.</Alert>}
       {error && <Alert ref={feedbackRef} tabIndex={-1} severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-      {success && <Alert ref={feedbackRef} tabIndex={-1} severity="success" sx={{ mb: 2 }}>{success}</Alert>}
+      {success && <Alert ref={feedbackRef} tabIndex={-1} severity="success" sx={{ mb: 2 }} action={<Button component={Link} to="/login" replace color="inherit">Entrar</Button>}>{success}</Alert>}
 
-      <Box component="form" noValidate onSubmit={handleSubmit(submit)}>
+      {!success && <Box component="form" noValidate onSubmit={handleSubmit(submit)}>
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' }, gap: 2 }}>
           <Controller
             name="current_password"
@@ -103,7 +106,7 @@ export default function ChangePasswordForm() {
           </Button>
           <RecaptchaNotice />
         </Stack>
-      </Box>
+      </Box>}
     </Paper>
   );
 }

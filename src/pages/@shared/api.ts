@@ -19,7 +19,9 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error?.response?.status === 402 && window.location.pathname !== '/assinatura') {
+    if (error?.response?.data?.code === 'PASSWORD_CHANGE_REQUIRED' && window.location.pathname !== '/trocar-senha') {
+      window.location.replace('/trocar-senha');
+    } else if (error?.response?.status === 402 && window.location.pathname !== '/assinatura') {
       window.location.replace('/assinatura');
     } else if (error?.response?.status === 401) {
       localStorage.removeItem('user');

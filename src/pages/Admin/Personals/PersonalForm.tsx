@@ -20,8 +20,6 @@ const emptyPersonal: PersonalAccountInput = {
   name: '',
   email: '',
   phone: '',
-  password: '',
-  confirm_password: '',
   blocked: false,
   subscription_id: '',
 };
@@ -33,17 +31,9 @@ export default function PersonalForm({ personal, open, onClose, onSubmit, subscr
     name: yup.string().trim().min(5, 'Informe pelo menos 5 caracteres.').required('Informe o nome.'),
     email: yup.string().trim().email('Informe um e-mail válido.').required('Informe o e-mail.'),
     phone: yup.string().trim().required('Informe o celular.'),
-    password: yup.string()
-      .test('required-on-create', 'Informe uma senha.', (value) => editing || Boolean(value))
-      .test('minimum-size', 'A senha deve ter pelo menos 8 caracteres.', (value) => !value || value.length >= 8)
-      .default(''),
-    confirm_password: yup.string()
-      .test('required-on-create', 'Repita a senha.', (value) => editing || Boolean(value))
-      .oneOf([yup.ref('password'), ''], 'As senhas não coincidem.')
-      .default(''),
     blocked: yup.boolean().required(),
     subscription_id: yup.string().required('Selecione um plano de assinatura.'),
-  }), [editing]);
+  }), []);
 
   const { control, handleSubmit, reset, watch, formState: { errors, isDirty, isSubmitting } } = useForm<PersonalAccountInput>({
     resolver: yupResolver(schema),
@@ -59,8 +49,6 @@ export default function PersonalForm({ personal, open, onClose, onSubmit, subscr
       name: personal.name,
       email: personal.email,
       phone: personal.phone || '',
-      password: '',
-      confirm_password: '',
       blocked: personal.blocked,
       subscription_id: selectedSubscription,
     } : emptyPersonal);
@@ -142,21 +130,6 @@ export default function PersonalForm({ personal, open, onClose, onSubmit, subscr
             </Box>
           </Grid>
         )}
-        <Grid item xs={12}>
-          <Typography variant="body2" color="text.secondary">
-            {editing ? 'Deixe a senha em branco para manter a atual.' : 'A senha inicial deve ter pelo menos 8 caracteres.'}
-          </Typography>
-        </Grid>
-        <Grid item xs={12} md={6}>
-          <Controller name="password" control={control} render={({ field }) => (
-            <TextField {...field} label="Senha" type="password" required={!editing} fullWidth error={Boolean(errors.password)} helperText={errors.password?.message} autoComplete="new-password" />
-          )} />
-        </Grid>
-        <Grid item xs={12} md={6}>
-          <Controller name="confirm_password" control={control} render={({ field }) => (
-            <TextField {...field} label="Repetir senha" type="password" required={!editing} fullWidth error={Boolean(errors.confirm_password)} helperText={errors.confirm_password?.message} autoComplete="new-password" />
-          )} />
-        </Grid>
         <Grid item xs={12}>
           <Controller name="blocked" control={control} render={({ field }) => (
             <FormControlLabel

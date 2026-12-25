@@ -4,9 +4,7 @@ export interface User {
   type?: UserRole;
   name: string;
   email: string;
-  password: string;
   password_change_pending?: boolean;
-  confirm_password: string;
   phone: string;
   birthdate: string;
   weight: number;
@@ -44,8 +42,6 @@ export interface PersonalAccountInput {
   name: string;
   email: string;
   phone: string;
-  password: string;
-  confirm_password: string;
   blocked: boolean;
   subscription_id: string;
 }

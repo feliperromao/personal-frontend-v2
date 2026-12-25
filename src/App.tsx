@@ -6,6 +6,7 @@ import PwaLifecycle from './platform/PwaLifecycle';
 import RouteErrorBoundary from './platform/RouteErrorBoundary';
 
 const Login = lazy(() => import('./pages/Login'));
+const AccessPassword = lazy(() => import('./pages/AccessPassword'));
 const RegisterPersonal = lazy(() => import('./pages/Billing/RegisterPersonal'));
 const PersonalBilling = lazy(() => import('./pages/Billing/PersonalBilling'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
@@ -40,6 +41,8 @@ export default function App() {
         <Suspense fallback={<RouteLoading />}>
           <Routes>
             <Route path="/login" element={<Login />} />
+            <Route path="/definir-senha" element={<AccessPassword />} />
+            <Route path="/trocar-senha" element={<ProtectedRoute allowedType="ALL" allowPendingPayment allowPendingPassword element={<AccessPassword legacy />} />} />
             <Route path="/cadastro" element={<RegisterPersonal />} />
             <Route path="/assinatura" element={<ProtectedRoute allowedType="PERSONAL" allowPendingPayment element={<PersonalBilling />} />} />
             <Route path="/admin" element={<Navigate to="/admin/personals" replace />} />
