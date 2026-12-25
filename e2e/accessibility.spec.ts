@@ -4,7 +4,12 @@ import path from 'node:path';
 const axePath = path.join(process.cwd(), 'node_modules/axe-core/axe.min.js');
 
 async function expectNoSeriousViolations(page: Page) {
-  await page.addScriptTag({ path: axePath });
+  const axeUrl = new URL('/__test__/axe.js', page.url()).href;
+  await page.route(axeUrl, (route) => route.fulfill({
+    path: axePath,
+    contentType: 'application/javascript',
+  }), { times: 1 });
+  await page.addScriptTag({ url: axeUrl });
   const violations = await page.evaluate(async () => {
     const result = await (window as typeof window & { axe: { run: () => Promise<{ violations: Array<{ id: string; impact: string | null; help: string }> }> } }).axe.run();
     return result.violations.filter((item) => item.impact === 'serious' || item.impact === 'critical');

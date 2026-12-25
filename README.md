@@ -1,5 +1,11 @@
 # Getting Started with Create React App
 
+## Cabeçalhos de segurança em produção
+
+O Nginx e a Vercel enviam a política de segurança de conteúdo via HTTP. A política permite os endpoints do reCAPTCHA, os players de YouTube, Vimeo e Google Drive, arquivos de vídeo via HTTPS e a prévia local de vídeos via `blob:`. A exceção em `style-src` permite os estilos gerados pela biblioteca de interface.
+
+Ao mudar a origem de `VITE_BACKEND_API`, atualize `connect-src` nas configurações de implantação correspondentes. A configuração do Nginx inclui a API local na porta 3020 para testes do container. O build público omite os mapas do Vite e do Workbox.
+
 This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
 
 ## Available Scripts
