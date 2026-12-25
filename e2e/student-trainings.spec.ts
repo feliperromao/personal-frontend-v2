@@ -62,6 +62,7 @@ test('cria um treino vinculado e edita a ficha sem sair do cadastro do aluno', a
   await create.getByLabel('Nome do treino').fill('Treino de pernas');
   await create.getByLabel('Orientação geral (opcional)').fill('Aqueça antes de começar.');
   await create.getByRole('button', { name: 'Adicionar', exact: true }).click();
+  await page.getByRole('tab', { name: 'Meus exercícios' }).click();
   await page.getByRole('button', { name: /Agachamento/ }).click();
   await page.getByRole('button', { name: 'Fechar seletor de exercícios' }).click();
   const [created] = await Promise.all([
