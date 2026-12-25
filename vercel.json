@@ -17,6 +17,12 @@
       ]
     },
     {
+      "source": "/api/session/:path*",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-store" }
+      ]
+    },
+    {
       "source": "/sw.js",
       "headers": [
         { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
@@ -25,6 +31,11 @@
     }
   ],
   "rewrites": [
+    {
+      "source": "/api/session/auth/:operation(login|register-personal|refresh|logout|change-password)",
+      "has": [{ "type": "host", "value": "www.mypersonal.app.br" }],
+      "destination": "https://persnal-backend.ce.br.saveincloud.net.br/auth/:operation"
+    },
     {
       "source": "/:path((?!assets(?:/|$)|.*\\.[^/]+/?$).*)",
       "destination": "/index.html"

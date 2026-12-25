@@ -6,6 +6,8 @@ O Nginx e a Vercel enviam a política de segurança de conteúdo via HTTP. A pol
 
 Ao mudar a origem de `VITE_BACKEND_API`, atualize `connect-src` nas configurações de implantação correspondentes. A configuração do Nginx inclui a API local na porta 3020 para testes do container. O build público omite os mapas do Vite e do Workbox.
 
+Em `https://www.mypersonal.app.br`, a Vercel encaminha login, cadastro, renovação, logout e troca de senha pela rota `/api/session/auth/`. Assim, o navegador usa o cookie de renovação no mesmo site. Ao mudar a API usada em produção, ajuste também o destino desse rewrite em `vercel.json`. O backend precisa ter `FRONTEND_APP_URL=https://www.mypersonal.app.br`.
+
 This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
 
 ## Available Scripts

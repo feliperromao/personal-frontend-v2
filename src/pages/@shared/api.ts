@@ -5,8 +5,13 @@ const options = {
   baseURL: import.meta.env.VITE_BACKEND_API || import.meta.env.REACT_APP_BACKEND_API,
   timeout: 20_000,
 };
+// Production serves refresh cookies from the app origin through the Vercel rewrite.
+const sessionBaseURL = window.location.origin === 'https://www.mypersonal.app.br'
+  ? '/api/session'
+  : options.baseURL;
 const api = axios.create(options);
-const refreshApi = axios.create({ ...options, withCredentials: true });
+const refreshApi = axios.create({ ...options, baseURL: sessionBaseURL, withCredentials: true });
+const cookieAuth = new Set(['/auth/login', '/auth/register-personal', '/auth/logout', '/auth/change-password']);
 const publicAuth = new Set(['/auth/login', '/auth/register-personal', '/auth/redeem-access-link', '/auth/recaptcha', '/auth/logout']);
 let refreshing: Promise<boolean> | undefined;
 
@@ -28,7 +33,8 @@ function refreshSession() {
 api.interceptors.request.use(
   (config) => {
     const token = sessionAccessToken();
-    if (config.url === '/auth/login' || config.url === '/auth/register-personal' || config.url === '/auth/logout') {
+    if (config.url && cookieAuth.has(config.url)) {
+      config.baseURL = sessionBaseURL;
       config.withCredentials = true;
     }
     if (token) {
