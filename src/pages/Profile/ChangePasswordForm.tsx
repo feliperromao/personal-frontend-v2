@@ -1,3 +1,4 @@
+import { clearBrowserSession, sessionIdentity } from '../../auth/sessionUser';
 import { useRef, useState } from 'react';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { LockResetOutlined } from '@mui/icons-material';
@@ -38,16 +39,13 @@ export default function ChangePasswordForm() {
 
   const submit = async (values: ChangePasswordFields) => {
     if (!online) return;
-    const token = localStorage.getItem('auth-token');
+    const account = sessionIdentity();
     setError('');
     setSuccess('');
     try {
       const recaptcha_token = await getRecaptchaToken();
       await api.post('/auth/change-password', { ...values, recaptcha_token });
-      if (token === localStorage.getItem('auth-token')) {
-        localStorage.removeItem('auth-token');
-        localStorage.removeItem('user');
-      }
+      if (account === sessionIdentity()) clearBrowserSession();
       reset();
       setSuccess('Senha redefinida. Entre novamente para continuar.');
     } catch (requestError) {

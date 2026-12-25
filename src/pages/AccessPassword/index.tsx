@@ -1,3 +1,4 @@
+import { clearBrowserSession } from '../../auth/sessionUser';
 import { useLayoutEffect, useState, type FormEvent } from 'react';
 import { Alert, Box, Button, Paper, Stack, TextField, Typography } from '@mui/material';
 import { isAxiosError } from 'axios';
@@ -37,8 +38,7 @@ export default function AccessPassword({ legacy = false }: { legacy?: boolean })
     try {
       const recaptcha_token = await recaptcha();
       await api.post('/auth/redeem-access-link', { token, password, confirm_password, recaptcha_token });
-      localStorage.removeItem('auth-token');
-      localStorage.removeItem('user');
+      clearBrowserSession();
       setDone(true);
       setToken('');
     } catch (cause) {

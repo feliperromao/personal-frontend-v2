@@ -1,5 +1,6 @@
+import { readSessionUser, sessionIdentity } from '../../auth/sessionUser';
 import { isAxiosError } from 'axios';
-import type { PlanTrial, User } from '../../domain/types';
+import type { PlanTrial } from '../../domain/types';
 import api from '../@shared/api';
 
 export interface BillingUsage {
@@ -20,9 +21,9 @@ export interface BillingStatus {
   checkout_value: number | null;
 }
 
-export function updateStoredPlan(status: BillingStatus, token: string | null) {
-  if (!token || token !== localStorage.getItem('auth-token')) return;
-  const user = JSON.parse(localStorage.getItem('user') || '{}') as Partial<User>;
+export function updateStoredPlan(status: BillingStatus, account: string | undefined) {
+  if (!account || account !== sessionIdentity()) return;
+  const user = readSessionUser();
   if (user.type !== 'PERSONAL') return;
   localStorage.setItem('user', JSON.stringify({
     ...user,

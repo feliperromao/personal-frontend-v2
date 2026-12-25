@@ -1,7 +1,9 @@
+import { sessionIdentity } from '../../auth/sessionUser';
+import { useLogout } from '../../auth/useLogout';
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowForward, LogoutOutlined, Refresh } from '@mui/icons-material';
 import { Alert, Box, Button, Divider, LinearProgress, linearProgressClasses, Paper, Stack, Typography } from '@mui/material';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import PasswordChangeNotice from '../../auth/PasswordChangeNotice';
 import { activePlanTrial, formatTrialExpiry } from '../../domain/planTrial';
 import { subscriptionResources } from '../../domain/subscriptionPlans';
@@ -75,7 +77,6 @@ function PlanSummary({ label, plan, value, trialUntil, usage }: {
 
 export default function PersonalBilling() {
   const location = useLocation();
-  const navigate = useNavigate();
   const [query, setQuery] = useSearchParams();
   const { online } = usePwa();
   const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
@@ -88,10 +89,10 @@ export default function PersonalBilling() {
   const [updated, setUpdated] = useState(false);
 
   const refreshStatus = useCallback(async (signal?: AbortSignal) => {
-    const token = localStorage.getItem('auth-token');
+    const account = sessionIdentity();
     const { data } = await api.get<BillingStatus>('/billing/me', { signal });
     if (signal?.aborted) return;
-    updateStoredPlan(data, token);
+    updateStoredPlan(data, account);
     setStatus(data);
     if (data.checkout_state !== 'open') setCancelRequested(false);
   }, []);
@@ -99,14 +100,14 @@ export default function PersonalBilling() {
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoadError(false);
     try {
-      const token = localStorage.getItem('auth-token');
+      const account = sessionIdentity();
       const [catalog, billing] = await Promise.all([
         api.get<SubscriptionPlan[]>('/billing/plans', { signal }),
         api.get<BillingStatus>('/billing/me', { signal }),
       ]);
       if (signal?.aborted) return;
       setPlans(catalog.data);
-      updateStoredPlan(billing.data, token);
+      updateStoredPlan(billing.data, account);
       setStatus(billing.data);
     } catch {
       if (!signal?.aborted) setLoadError(true);
@@ -162,9 +163,9 @@ export default function PersonalBilling() {
     let pendingId = status?.pending_plan_id;
     setQuery({}, { replace: true });
     if (changed && selected) {
-      const token = localStorage.getItem('auth-token');
+      const account = sessionIdentity();
       const { data } = await api.put<BillingStatus>('/billing/plan', { subscription_id: selected.id });
-      updateStoredPlan(data, token);
+      updateStoredPlan(data, account);
       setStatus(data);
       setSelection(undefined);
       setUpdated(!data.pending_plan_id);
@@ -177,18 +178,14 @@ export default function PersonalBilling() {
   });
 
   const cancel = () => act(async () => {
-    const token = localStorage.getItem('auth-token');
+    const account = sessionIdentity();
     const { data } = await api.post<BillingStatus>('/billing/checkout/cancel');
-    updateStoredPlan(data, token);
+    updateStoredPlan(data, account);
     setStatus(data);
     setCancelRequested(data.checkout_state === 'open');
   });
 
-  const logout = () => {
-    localStorage.removeItem('auth-token');
-    localStorage.removeItem('user');
-    navigate('/login', { replace: true });
-  };
+  const logout = useLogout();
 
   const choosePlan = status?.can_change_plan && plans.length > 0;
   return (

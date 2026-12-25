@@ -2,6 +2,7 @@ import React from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { activePlanTrial } from '../domain/planTrial';
 import type { User, UserRole } from '../domain/types';
+import { clearBrowserSession } from './sessionUser';
 
 interface ProtectedRouteProps {
   element: React.ReactElement;
@@ -19,14 +20,14 @@ export const homeByRole: Record<UserRole, string> = {
 const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ element, allowedType, allowPendingPayment, allowPendingPassword }) => {
   const location = useLocation();
   const userRaw = localStorage.getItem('user');
-  const token = localStorage.getItem('auth-token');
 
-  if (!userRaw || !token) {
+  if (!userRaw) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
   try {
     const user = JSON.parse(userRaw) as Partial<User>;
+    if (!user.type || !homeByRole[user.type]) throw new Error('Invalid cached profile');
     if (user.password_change_pending && !allowPendingPassword) {
       return <Navigate to="/trocar-senha" replace />;
     }
@@ -37,8 +38,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ element, allowedType, a
     if (allowedType === 'ALL' || user.type === allowedType) return element;
     return <Navigate to={user.type && homeByRole[user.type] ? homeByRole[user.type] : '/login'} replace />;
   } catch {
-    localStorage.removeItem('user');
-    localStorage.removeItem('auth-token');
+    clearBrowserSession();
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 };

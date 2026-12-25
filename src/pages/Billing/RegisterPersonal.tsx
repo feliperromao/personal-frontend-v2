@@ -1,3 +1,4 @@
+import { storeBrowserSession } from '../../auth/sessionUser';
 import { useCallback, useEffect, useState } from 'react';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { Alert, Box, Button, Stack, TextField, Typography } from '@mui/material';
@@ -78,8 +79,7 @@ export default function RegisterPersonal() {
     try {
       const recaptcha_token = await getRecaptchaToken();
       const { data } = await api.post<{ access_token: string; user: User }>('/auth/register-personal', { ...values, recaptcha_token });
-      localStorage.setItem('auth-token', data.access_token);
-      localStorage.setItem('user', JSON.stringify(data.user));
+      storeBrowserSession(data);
       if (data.user.subscription_id) {
         navigate('/', { replace: true });
         return;

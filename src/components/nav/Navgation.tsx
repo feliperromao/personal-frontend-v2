@@ -1,3 +1,4 @@
+import { useLogout } from '../../auth/useLogout';
 import * as React from 'react';
 import ListItemButton from '@mui/material/ListItemButton';
 import ListItemIcon from '@mui/material/ListItemIcon';
@@ -50,11 +51,7 @@ export const StudentMenu = () => {
 
 export const SecondaryNavgation = () => {
   const navigate = useNavigate();
-  const logout = () => {
-    localStorage.removeItem('user')
-    localStorage.removeItem('auth-token');
-    navigate('/login')
-  }
+  const logout = useLogout();
   return (
     <React.Fragment>
       <ListItemButton onClick={() => navigate('/profile')}>

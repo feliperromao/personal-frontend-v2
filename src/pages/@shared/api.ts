@@ -1,13 +1,36 @@
-import axios from "axios";
+import axios, { type InternalAxiosRequestConfig } from 'axios';
+import { clearBrowserSession, readSessionUser, sessionAccessToken, sessionIdentity, sessionRevision, storeBrowserSession, type BrowserSession } from '../../auth/sessionUser';
 
-const api = axios.create({
+const options = {
   baseURL: import.meta.env.VITE_BACKEND_API || import.meta.env.REACT_APP_BACKEND_API,
   timeout: 20_000,
-});
+};
+const api = axios.create(options);
+const refreshApi = axios.create({ ...options, withCredentials: true });
+const publicAuth = new Set(['/auth/login', '/auth/register-personal', '/auth/redeem-access-link', '/auth/recaptcha', '/auth/logout']);
+let refreshing: Promise<boolean> | undefined;
+
+localStorage.removeItem('auth-token');
+
+function refreshSession() {
+  if (refreshing) return refreshing;
+  const revision = sessionRevision();
+  const account = sessionIdentity();
+  refreshing = refreshApi.post<BrowserSession>('/auth/refresh').then(({ data }) => {
+    if (revision !== sessionRevision() || account !== sessionIdentity()) return false;
+    if (account && account !== (data.user.id ?? data.user.email)) return false;
+    storeBrowserSession(data);
+    return true;
+  }).finally(() => { refreshing = undefined; });
+  return refreshing;
+}
 
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem("auth-token");
+    const token = sessionAccessToken();
+    if (config.url === '/auth/login' || config.url === '/auth/register-personal' || config.url === '/auth/logout') {
+      config.withCredentials = true;
+    }
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -18,14 +41,26 @@ api.interceptors.request.use(
 
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
     if (error?.response?.data?.code === 'PASSWORD_CHANGE_REQUIRED' && window.location.pathname !== '/trocar-senha') {
       window.location.replace('/trocar-senha');
     } else if (error?.response?.status === 402 && window.location.pathname !== '/assinatura') {
       window.location.replace('/assinatura');
-    } else if (error?.response?.status === 401) {
-      localStorage.removeItem('user');
-      localStorage.removeItem('auth-token');
+    } else if (error?.response?.status === 401 && !publicAuth.has(error.config?.url)) {
+      const request = error.config as (InternalAxiosRequestConfig & { sessionRetried?: boolean }) | undefined;
+      if (request && !request.sessionRetried && readSessionUser().type) {
+        const revision = sessionRevision();
+        try {
+          const renewed = await refreshSession();
+          if (renewed) return api({ ...request, sessionRetried: true } as typeof request);
+          if (sessionRevision() !== revision) return Promise.reject(error);
+        } catch (refreshError) {
+          if (!axios.isAxiosError(refreshError) || refreshError.response?.status !== 401 || sessionRevision() !== revision) {
+            return Promise.reject(refreshError);
+          }
+        }
+      }
+      clearBrowserSession();
       if (window.location.pathname !== '/login') {
         const returnTo = `${window.location.pathname}${window.location.search}`;
         window.location.replace(`/login?returnTo=${encodeURIComponent(returnTo)}`);

@@ -1,3 +1,4 @@
+import { storeBrowserSession } from '../../auth/sessionUser';
 import { useEffect, useRef, useState } from 'react';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { Alert, Box, Button, CircularProgress, Paper, Stack, TextField, Typography } from '@mui/material';
@@ -44,8 +45,7 @@ export default function Login() {
     try {
       const recaptcha_token = await getRecaptchaToken();
       const { data } = await api.post('/auth/login', { ...values, recaptcha_token });
-      localStorage.setItem('user', JSON.stringify(data.user));
-      localStorage.setItem('auth-token', data.access_token);
+      storeBrowserSession(data);
       localStorage.setItem('install-prompt-pending', '1');
       const from = (location.state as { from?: { pathname: string; search?: string } } | null)?.from;
       const requested = searchParams.get('returnTo') || (from && `${from.pathname}${from.search || ''}`);

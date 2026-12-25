@@ -1,3 +1,4 @@
+import { useLogout } from '../auth/useLogout';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
@@ -163,11 +164,7 @@ export default function Template({ children, pageName, type, fullBleed = false, 
     if (pending && !dismissed && !isStandalone && (canInstall || isIOS)) setInstallOpen(true);
   }, [canInstall, dismissed, isIOS, isStandalone]);
 
-  const logout = () => {
-    localStorage.removeItem('user');
-    localStorage.removeItem('auth-token');
-    navigate('/login', { replace: true });
-  };
+  const logout = useLogout();
 
   const handleInstall = async () => {
     if (isIOS && !canInstall) return;

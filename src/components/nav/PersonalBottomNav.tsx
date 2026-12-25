@@ -1,3 +1,4 @@
+import { useLogout } from '../../auth/useLogout';
 import React, { useEffect } from 'react';
 import Box from '@mui/material/Box';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -22,11 +23,7 @@ const PersonalBottomNav: React.FC = () => {
 
   const [value, setValue] = React.useState(routeMap[location.pathname] || 0);
 
-  const logout = () => {
-    localStorage.removeItem('user')
-    localStorage.removeItem('auth-token');
-    navigate('/login')
-  }
+  const logout = useLogout();
 
   useEffect(() => {
     setValue(routeMap[location.pathname] || 0);

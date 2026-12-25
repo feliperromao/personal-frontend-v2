@@ -1,7 +1,8 @@
+import { useLogout } from '../../auth/useLogout';
 import { useEffect } from 'react';
 import { AddToHomeScreenOutlined, CreditCardOutlined, LogoutOutlined, MailOutline, PersonOutline, PhoneOutlined } from '@mui/icons-material';
 import { Alert, Box, Button, Divider, List, ListItem, ListItemIcon, ListItemText, Paper, Stack, Typography } from '@mui/material';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { readSessionUser } from '../../auth/sessionUser';
 import Template from '../../components/Template';
 import { usePwa } from '../../platform/PwaContext';
@@ -9,7 +10,6 @@ import { tokens } from '../../theme';
 import ChangePasswordForm from './ChangePasswordForm';
 
 export default function Profile() {
-  const navigate = useNavigate();
   const { hash } = useLocation();
   const { canInstall, isIOS, isStandalone, online, promptInstall } = usePwa();
   const user = readSessionUser();
@@ -21,11 +21,7 @@ export default function Profile() {
     heading?.scrollIntoView({ block: 'start' });
   }, [hash]);
 
-  const logout = () => {
-    localStorage.removeItem('user');
-    localStorage.removeItem('auth-token');
-    navigate('/login', { replace: true });
-  };
+  const logout = useLogout();
 
   return (
     <Template pageName="Perfil" type={user.type}>
