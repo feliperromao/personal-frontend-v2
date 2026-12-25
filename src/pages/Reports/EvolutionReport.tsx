@@ -204,6 +204,9 @@ export default function EvolutionReport({ mode = 'STUDENT' }: { mode?: UserRole 
           </Alert>
         )}
         {feedback && <Alert severity="success" onClose={() => setFeedback('')}>{feedback}</Alert>}
+        {!loadingReport && !reportError && report?.history_truncated && (
+          <Alert severity="info">O relatório considera os 500 treinos concluídos mais recentes.</Alert>
+        )}
 
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1.25fr) minmax(0, 1fr)' }, gap: 2.5, alignItems: 'start' }}>
           {loadingReport ? (

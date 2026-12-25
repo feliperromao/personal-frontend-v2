@@ -177,6 +177,7 @@ export interface WorkoutExecution {
 }
 
 export interface EvolutionReport {
+  history_truncated?: boolean;
   subject: { id: string; name: string; type: UserRole };
   trainings: { id: string; name: string }[];
   exercises: EvolutionExercise[];
