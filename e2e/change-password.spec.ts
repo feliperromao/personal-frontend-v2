@@ -1,15 +1,12 @@
 import { expect, test } from '@playwright/test';
+import { mockSession } from './fixtures/session';
 
 test('aluno com senha inicial é redirecionado e precisa entrar novamente após a troca', async ({ page }, testInfo) => {
-  await page.addInitScript(() => {
-    if (localStorage.getItem('user')) return;
-    localStorage.setItem('auth-token', 'e2e-token');
-    localStorage.setItem('user', JSON.stringify({
-      name: 'Lucas Aluno',
-      email: 'lucas@example.com',
-      type: 'STUDENT',
-      password_change_pending: true,
-    }));
+  await mockSession(page, {
+    name: 'Lucas Aluno',
+    email: 'lucas@example.com',
+    type: 'STUDENT',
+    password_change_pending: true,
   });
   await page.route('**/training-progress', (route) => route.fulfill({ json: [] }));
   await page.route('**/training-progress/current', (route) => route.fulfill({ json: null }));
@@ -48,21 +45,18 @@ test('aluno com senha inicial é redirecionado e precisa entrar novamente após 
   await page.getByLabel('Confirmar nova senha').fill('nova-senha-segura');
   await page.getByRole('button', { name: 'Salvar nova senha' }).click();
   await expect(page.getByText('Senha redefinida. Entre novamente para continuar.')).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem('auth-token'))).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem('user'))).toBeNull();
   await page.getByRole('link', { name: 'Entrar' }).click();
   await expect(page).toHaveURL(/\/login$/);
 });
 
 test('personal com senha inicial troca a senha antes de acessar a assinatura', async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('auth-token', 'e2e-token');
-    localStorage.setItem('user', JSON.stringify({
-      name: 'Marina Personal',
-      email: 'marina@example.com',
-      type: 'PERSONAL',
-      pending_subscription_id: 'paid-plan',
-      password_change_pending: true,
-    }));
+  await mockSession(page, {
+    name: 'Marina Personal',
+    email: 'marina@example.com',
+    type: 'PERSONAL',
+    pending_subscription_id: 'paid-plan',
+    password_change_pending: true,
   });
   await page.route('**/billing/me', (route) => route.fulfill({ json: {
     subscription_id: null,

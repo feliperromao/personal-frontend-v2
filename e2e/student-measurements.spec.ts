@@ -1,11 +1,9 @@
 import { expect, test } from '@playwright/test';
+import { mockSession } from './fixtures/session';
 
 test('exibe as medidas liberadas para leitura e oculta o histórico após revogação', async ({ page }) => {
   let allowed = true;
-  await page.addInitScript(() => {
-    localStorage.setItem('auth-token', 'student-measurements-token');
-    localStorage.setItem('user', JSON.stringify({ name: 'Ana Lima', type: 'STUDENT' }));
-  });
+  await mockSession(page, { name: 'Ana Lima', type: 'STUDENT' });
   await page.route('**/students/me/anamnesis/access', (route) => route.fulfill({ json: { show_anamnesis: true } }));
   await page.route('**/students/me/measurements/access', (route) => route.fulfill({ json: { show_measurements: allowed } }));
   await page.route('**/students/me/measurements', (route) => {
@@ -47,10 +45,7 @@ test('exibe as medidas liberadas para leitura e oculta o histórico após revoga
 });
 
 test('separa o gráfico de peso e mantém os controles e registros das medidas corporais', async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('auth-token', 'student-measurements-token');
-    localStorage.setItem('user', JSON.stringify({ name: 'Ana Lima', type: 'STUDENT' }));
-  });
+  await mockSession(page, { name: 'Ana Lima', type: 'STUDENT' });
   await page.route('**/students/me/anamnesis/access', (route) => route.fulfill({ json: { show_anamnesis: false } }));
   const previous = {
     id: 'old', measured_on: '2026-06-16', weight_kg: 60, height_cm: 165, chest_cm: 90,

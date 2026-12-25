@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { mockSession } from './fixtures/session';
 
 const studentsUrl = 'http://localhost:3020/students';
 const profile = {
@@ -23,10 +24,7 @@ const workoutTimerLabel = 'Exibir tempo de treino';
 const anamnesisAccessLabel = 'Liberar anamnese para o aluno';
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('auth-token', 'students-e2e-token');
-    localStorage.setItem('user', JSON.stringify({ name: 'Marina Personal', email: 'marina@example.com', type: 'PERSONAL' }));
-  });
+  await mockSession(page, { name: 'Marina Personal', email: 'marina@example.com', type: 'PERSONAL' });
   await page.route('**/training-progress/current', (route) => route.fulfill({ json: null }));
   await page.route(`${studentsUrl}?*`, (route) => route.fulfill({
     json: { data: [student], total_documents: 1 },

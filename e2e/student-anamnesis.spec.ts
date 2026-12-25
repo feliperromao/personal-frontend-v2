@@ -1,11 +1,9 @@
 import { expect, test } from '@playwright/test';
+import { mockSession } from './fixtures/session';
 
 test('exibe o menu com acesso e oculta a ficha ao revalidar a revogação', async ({ page }) => {
   let allowed = true;
-  await page.addInitScript(() => {
-    localStorage.setItem('auth-token', 'student-anamnesis-token');
-    localStorage.setItem('user', JSON.stringify({ name: 'Ana Lima', type: 'STUDENT' }));
-  });
+  await mockSession(page, { name: 'Ana Lima', type: 'STUDENT' });
   await page.route('**/students/me/anamnesis/access', (route) => route.fulfill({ json: { show_anamnesis: allowed } }));
   await page.route('**/students/me/anamnesis', (route) => {
     if (!allowed) return route.fulfill({ status: 403, json: { message: 'Forbidden' } });

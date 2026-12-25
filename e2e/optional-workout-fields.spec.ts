@@ -1,10 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { mockSession } from './fixtures/session';
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('auth-token', 'form-e2e-token');
-    localStorage.setItem('user', JSON.stringify({ name: 'Marina Personal', email: 'marina@example.com', type: 'PERSONAL' }));
-  });
+  await mockSession(page, { name: 'Marina Personal', email: 'marina@example.com', type: 'PERSONAL' });
   await page.route('http://localhost:3020/exercises**', (route) => route.fulfill({
     status: 200,
     contentType: 'application/json',

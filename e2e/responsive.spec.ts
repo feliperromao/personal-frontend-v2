@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { mockSession } from './fixtures/session';
 
 const viewports = [
   { width: 320, height: 720 },
@@ -10,10 +11,7 @@ const viewports = [
 ];
 
 test('shell do personal permanece responsivo nos breakpoints de aceitação', async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('auth-token', 'e2e-token');
-    localStorage.setItem('user', JSON.stringify({ name: 'Marina Personal', email: 'marina@example.com', type: 'PERSONAL' }));
-  });
+  await mockSession(page, { name: 'Marina Personal', email: 'marina@example.com', type: 'PERSONAL' });
 
   for (const viewport of viewports) {
     await page.setViewportSize(viewport);
@@ -29,9 +27,8 @@ test('mantém as ações acessíveis no treino ativo e atualiza o progresso', as
     { id: 'e1', name: 'Supino inclinado', type: 'CHEST', instructions: 'Controle a descida por 3 segundos', rest: 72, series: 4, video: 'https://youtu.be/hlV6f0kHmeo' },
     { id: 'e2', name: 'Crucifixo com halteres', type: 'CHEST', instructions: 'Mantenha os cotovelos estáveis', rest: 60, series: 3 },
   ];
+  await mockSession(page, { name: 'Felipe Personal', email: 'felipe@example.com', type: 'PERSONAL' });
   await page.addInitScript(({ exercises }) => {
-    localStorage.setItem('auth-token', 'e2e-token');
-    localStorage.setItem('user', JSON.stringify({ name: 'Felipe Personal', email: 'felipe@example.com', type: 'PERSONAL' }));
     sessionStorage.setItem('active-training-progress', JSON.stringify({ id: 'p1', training_id: 't1', exercises, last_loads: { e1: 24, e2: 12 } }));
   }, { exercises });
   await page.route('**/training-progress/current', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'p1', training_id: 't1', exercises, completed_series: [], last_loads: { e1: 24, e2: 12 } }) }));

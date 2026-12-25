@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { mockSession } from './fixtures/session';
 
 const exercises = [
   { id: 'e1', name: 'Rosca direta', type: 'BICEPS', instructions: 'Cotovelos junto ao corpo.', rest: 45, series: 3 },
@@ -7,10 +8,6 @@ const exercises = [
 ];
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('auth-token', 'combination-e2e-token');
-    localStorage.setItem('user', JSON.stringify({ name: 'Marina Personal', email: 'marina@example.com', type: 'PERSONAL' }));
-  });
   await page.route('**/training-progress/current', route => route.fulfill({ status: 200, contentType: 'application/json', body: 'null' }));
   await page.route('**/students/list-all', route => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
   await page.route('http://localhost:3020/trainings**', async route => {
@@ -27,6 +24,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('personal combina exercícios e salva o descanso do bloco', async ({ page }) => {
+  await mockSession(page, { name: 'Marina Personal', email: 'marina@example.com', type: 'PERSONAL' });
   let savedPayload: any;
   await page.route('http://localhost:3020/trainings', async route => {
     if (route.request().method() !== 'POST') return route.fallback();
@@ -61,10 +59,7 @@ test('personal combina exercícios e salva o descanso do bloco', async ({ page }
 });
 
 test('aluno conclui uma rodada combinada com cargas independentes', async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('auth-token', 'student-combination-token');
-    localStorage.setItem('user', JSON.stringify({ id: 's1', name: 'Ana Aluna', email: 'ana@example.com', type: 'STUDENT' }));
-  });
+  await mockSession(page, { id: 's1', name: 'Ana Aluna', email: 'ana@example.com', type: 'STUDENT' });
   const group = { id: 'g1', exercise_ids: ['e1', 'e2'], series: 3, rest: 75 };
   const current = { id: 'p1', training_id: 't1', name: 'Braços', exercises: [{ ...exercises[0], load_progression: true }, exercises[1]], exercise_groups: [group], completed_series: [], last_loads: { e1: 10, e2: 8 } };
   const training = { id: 't1', name: 'Braços', show_to_student: true, student_id: 's1', exercises: exercises.slice(0, 2), exercise_groups: [group] };

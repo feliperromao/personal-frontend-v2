@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { mockSession } from './fixtures/session';
 
 const exercises = [
   { id: 'e1', name: 'Supino inclinado', series: 3, rest: 60, load_progression: true },
@@ -9,10 +10,7 @@ test('atualiza o tempo do treino desde o início e mantém a contagem ao trocar 
   const startedAt = new Date('2026-12-04T12:00:00Z');
   await page.clock.install({ time: startedAt });
   await page.clock.pauseAt(new Date(startedAt.getTime() + 12 * 60_000));
-  await page.addInitScript(() => {
-    localStorage.setItem('auth-token', 'workout-timer-token');
-    localStorage.setItem('user', JSON.stringify({ id: 's1', name: 'Ana Aluna', type: 'STUDENT' }));
-  });
+  await mockSession(page, { id: 's1', name: 'Ana Aluna', type: 'STUDENT' });
 
   let showWorkoutTimer = true;
   const progress = { id: 'p1', training_id: 't1', started_at: startedAt.toISOString(), exercises };

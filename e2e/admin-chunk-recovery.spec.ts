@@ -1,12 +1,10 @@
 import { expect, test } from '@playwright/test';
+import { mockSession } from './fixtures/session';
 
 test.use({ serviceWorkers: 'block' });
 
 test('recarrega uma vez quando o módulo de /admin falha e permite tentar novamente', async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('auth-token', 'test-token');
-    localStorage.setItem('user', JSON.stringify({ type: 'ADMIN', name: 'Admin' }));
-  });
+  await mockSession(page, { type: 'ADMIN', name: 'Admin' });
 
   await page.route((url) => ['/personals', '/subscriptions'].includes(url.pathname), (route) => {
     return route.fulfill({ json: [] });

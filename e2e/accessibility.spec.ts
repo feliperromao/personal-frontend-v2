@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';
+import { mockSession } from './fixtures/session';
 
 const axePath = path.join(process.cwd(), 'node_modules/axe-core/axe.min.js');
 
@@ -22,10 +23,7 @@ test('login e início do personal não têm violações axe sérias ou críticas
   await expect(page.getByRole('heading', { name: 'Entrar' })).toBeVisible();
   await expectNoSeriousViolations(page);
 
-  await page.evaluate(() => {
-    localStorage.setItem('auth-token', 'axe-token');
-    localStorage.setItem('user', JSON.stringify({ name: 'Marina Personal', email: 'marina@example.com', type: 'PERSONAL' }));
-  });
+  await mockSession(page, { name: 'Marina Personal', email: 'marina@example.com', type: 'PERSONAL' });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /Bom treino começa/ })).toBeVisible();
   await expectNoSeriousViolations(page);
@@ -36,9 +34,8 @@ test('treino ativo não tem violações axe sérias ou críticas', async ({ page
     { id: 'e1', name: 'Supino inclinado', type: 'CHEST', instructions: 'Controle a descida por 3 segundos', rest: 72, repetitions: 10, series: 4 },
     { id: 'e2', name: 'Crucifixo com halteres', type: 'CHEST', instructions: 'Mantenha os cotovelos estáveis', rest: 60, series: 3 },
   ];
+  await mockSession(page, { name: 'Lucas Aluno', email: 'lucas@example.com', type: 'STUDENT' });
   await page.addInitScript(({ exercises }) => {
-    localStorage.setItem('auth-token', 'axe-token');
-    localStorage.setItem('user', JSON.stringify({ name: 'Lucas Aluno', email: 'lucas@example.com', type: 'STUDENT' }));
     sessionStorage.setItem('active-training-progress', JSON.stringify({ id: 'p1', training_id: 't1', exercises, last_loads: { e1: 24, e2: 12 } }));
     sessionStorage.setItem('rest:p1:e1', JSON.stringify({ endsAt: Date.now() + exercises[0].rest * 1000 }));
   }, { exercises });
@@ -63,10 +60,7 @@ test('treino ativo não tem violações axe sérias ou críticas', async ({ page
 });
 
 test('progresso não tem violações axe sérias ou críticas', async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('auth-token', 'axe-token');
-    localStorage.setItem('user', JSON.stringify({ name: 'Ana Aluna', email: 'ana@example.com', type: 'STUDENT' }));
-  });
+  await mockSession(page, { name: 'Ana Aluna', email: 'ana@example.com', type: 'STUDENT' });
   await page.route('**/reports/evolution**', (route) => route.fulfill({
     status: 200,
     contentType: 'application/json',

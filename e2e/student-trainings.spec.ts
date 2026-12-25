@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { mockSession } from './fixtures/session';
 import type { Training } from '../src/domain/types';
 
 const apiUrl = 'http://localhost:3020';
@@ -19,10 +20,7 @@ async function openStudentAction(page: Page, mobile: boolean, action: 'edit' | '
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('auth-token', 'students-e2e-token');
-    localStorage.setItem('user', JSON.stringify({ name: 'Marina Personal', type: 'PERSONAL' }));
-  });
+  await mockSession(page, { name: 'Marina Personal', type: 'PERSONAL' });
   await page.route('**/training-progress/current', (route) => route.fulfill({ json: null }));
   await page.route(`${apiUrl}/students?*`, (route) => route.fulfill({
     json: { data: [student], total_documents: 1 },

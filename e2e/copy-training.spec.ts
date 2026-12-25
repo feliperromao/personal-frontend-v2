@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { mockSession } from './fixtures/session';
 
 const original = {
   id: '507f1f77bcf86cd799439011',
@@ -12,10 +13,7 @@ const otherStudent = { id: '507f1f77bcf86cd799439013', name: 'Bruno Costa' };
 const copyUrl = `http://localhost:3020/trainings/${original.id}/copy`;
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('auth-token', 'copy-e2e-token');
-    localStorage.setItem('user', JSON.stringify({ name: 'Marina Personal', email: 'marina@example.com', type: 'PERSONAL' }));
-  });
+  await mockSession(page, { name: 'Marina Personal', email: 'marina@example.com', type: 'PERSONAL' });
   await page.route('**/training-progress/current', (route) => route.fulfill({ json: null }));
   await page.route('**/students/list-all', (route) => route.fulfill({
     json: [{ id: original.student_id, name: 'Ana Lima' }, otherStudent],
