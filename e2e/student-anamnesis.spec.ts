@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { mockSession } from './fixtures/session';
 
-test('exibe o menu com acesso e oculta a ficha ao revalidar a revogação', async ({ page }) => {
+test('exibe o menu com acesso e oculta a ficha ao revalidar a revogação', async ({ page, isMobile }) => {
   let allowed = true;
   await mockSession(page, { name: 'Ana Lima', type: 'STUDENT' });
   await page.route('**/students/me/anamnesis/access', (route) => route.fulfill({ json: { show_anamnesis: allowed } }));
@@ -13,6 +13,8 @@ test('exibe o menu com acesso e oculta a ficha ao revalidar a revogação', asyn
   });
 
   await page.goto('/profile');
+  const openMenu = page.getByRole('button', { name: 'Abrir menu', exact: true });
+  if (isMobile) await openMenu.click();
   const menu = page.getByRole('link', { name: 'Anamnese', exact: true });
   await expect(menu).toBeVisible();
   await menu.click();
@@ -25,10 +27,12 @@ test('exibe o menu com acesso e oculta a ficha ao revalidar a revogação', asyn
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(page.getByText('Seu personal ainda não liberou o acesso à anamnese.')).toBeVisible();
   await expect(answer).toHaveCount(0);
+  if (isMobile) await openMenu.click();
   await expect(menu).toHaveCount(0);
   const accessChecked = page.waitForResponse('**/students/me/anamnesis/access');
   await page.goto('/profile');
   await accessChecked;
+  if (isMobile) await openMenu.click();
   await expect(menu).toHaveCount(0);
   await page.goto('/my-anamnesis');
   await expect(page.getByText('Seu personal ainda não liberou o acesso à anamnese.')).toBeVisible();

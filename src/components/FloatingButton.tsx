@@ -12,7 +12,7 @@ const FloatingButton: React.FC<FloatingButtonProps> = ({ onClick }) => {
       color="primary" 
       aria-label="Adicionar"
       onClick={onClick}
-      sx={{ position: 'fixed', right: 16, bottom: { xs: 'calc(var(--app-bottom-nav) + env(safe-area-inset-bottom) + 16px)', md: 24 }, zIndex: 10 }}
+      sx={{ position: 'fixed', right: 16, bottom: { xs: 'calc(var(--app-safe-bottom) + 16px)', md: 24 }, zIndex: 10 }}
     >
       <AddIcon />
     </Fab>

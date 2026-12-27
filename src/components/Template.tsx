@@ -33,6 +33,7 @@ import {
   FitnessCenterOutlined,
   HomeOutlined,
   LogoutOutlined,
+  Menu as MenuIcon,
   PeopleOutline,
   PersonOutline,
   AdminPanelSettingsOutlined,
@@ -51,6 +52,7 @@ import { usePwa } from '../platform/PwaContext';
 import { tokens } from '../theme';
 import BrandMark from './BrandMark';
 import MySnackbar from './MySnackbar';
+import MobileNavigation from './nav/MobileNavigation';
 
 interface PageTemplateProps {
   pageName: string;
@@ -66,26 +68,26 @@ const drawerWidth = 264;
 const navigationColors = { bgcolor: tokens.color.ink, color: tokens.color.surface };
 
 const personalItems = [
-  { label: 'Início', mobileLabel: 'Início', path: '/', icon: <HomeOutlined /> },
-  { label: 'Alunos', mobileLabel: 'Alunos', path: '/students', icon: <PeopleOutline /> },
-  { label: 'Exercícios', mobileLabel: 'Exercícios', path: '/exercises', icon: <FitnessCenterOutlined /> },
-  { label: 'Treinos', mobileLabel: 'Treinos', path: '/trainings', icon: <SportsGymnasticsOutlined /> },
-  { label: 'Progresso', mobileLabel: 'Progresso', path: '/reports/evolution', icon: <QueryStatsOutlined /> },
-  { label: 'Financeiro', mobileLabel: 'Financeiro', path: '/financeiro', icon: <AccountBalanceWalletOutlined /> },
+  { label: 'Início', path: '/', icon: <HomeOutlined /> },
+  { label: 'Alunos', path: '/students', icon: <PeopleOutline /> },
+  { label: 'Exercícios', path: '/exercises', icon: <FitnessCenterOutlined /> },
+  { label: 'Treinos', path: '/trainings', icon: <SportsGymnasticsOutlined /> },
+  { label: 'Progresso', path: '/reports/evolution', icon: <QueryStatsOutlined /> },
+  { label: 'Financeiro', path: '/financeiro', icon: <AccountBalanceWalletOutlined /> },
 ];
 
 const studentItems = [
   { label: 'Meus treinos', mobileLabel: 'Treinos', path: '/my-workouts', icon: <SportsGymnasticsOutlined /> },
-  { label: 'Progresso', mobileLabel: 'Progresso', path: '/my-evolution', icon: <QueryStatsOutlined /> },
+  { label: 'Progresso', mobileLabel: 'Evolução', path: '/my-evolution', icon: <QueryStatsOutlined /> },
 ];
 
-const studentProfileItem = { label: 'Perfil', mobileLabel: 'Perfil', path: '/profile', icon: <PersonOutline /> };
-const anamnesisItem = { label: 'Anamnese', mobileLabel: 'Anamnese', path: '/my-anamnesis', icon: <AssignmentOutlined /> };
-const measurementsItem = { label: 'Medidas', mobileLabel: 'Medidas', path: '/my-measurements', icon: <StraightenOutlined /> };
+const studentProfileItem = { label: 'Perfil', path: '/profile', icon: <PersonOutline /> };
+const anamnesisItem = { label: 'Anamnese', path: '/my-anamnesis', icon: <AssignmentOutlined /> };
+const measurementsItem = { label: 'Medidas', path: '/my-measurements', icon: <StraightenOutlined /> };
 
 const adminItems = [
-  { label: 'Personals', mobileLabel: 'Personals', path: '/admin/personals', icon: <AdminPanelSettingsOutlined /> },
-  { label: 'Planos', mobileLabel: 'Planos', path: '/admin/subscriptions', icon: <CreditCardOutlined /> },
+  { label: 'Personals', path: '/admin/personals', icon: <AdminPanelSettingsOutlined /> },
+  { label: 'Planos', path: '/admin/subscriptions', icon: <CreditCardOutlined /> },
   { label: 'Exercícios padrão', mobileLabel: 'Exercícios', path: '/admin/exercises', icon: <FitnessCenterOutlined /> },
 ];
 
@@ -139,6 +141,7 @@ export default function Template({ children, pageName, type, fullBleed = false, 
   const { loading } = useGlobalState();
   const { online, canInstall, isIOS, isStandalone, dismissed, promptInstall, dismissInstall } = usePwa();
   const [accountAnchor, setAccountAnchor] = useState<HTMLElement | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [installOpen, setInstallOpen] = useState(false);
   const user = useMemo(() => {
     try { return JSON.parse(localStorage.getItem('user') || '{}') as { name?: string; email?: string; type?: UserRole }; }
@@ -158,6 +161,12 @@ export default function Template({ children, pageName, type, fullBleed = false, 
   const workoutExecution = workoutProgress !== undefined;
   const activeWorkoutHeader = isMobile && workoutExecution;
   const workoutBodyStyle = workoutExecution ? { display: 'flex', flexDirection: 'column', flex: 1 } as const : undefined;
+  const showInstall = role !== 'ADMIN' && !isStandalone && (canInstall || isIOS);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+    if (isMobile) setAccountAnchor(null);
+  }, [isMobile, location.key]);
 
   useEffect(() => {
     const pending = localStorage.getItem('install-prompt-pending') === '1';
@@ -177,8 +186,23 @@ export default function Template({ children, pageName, type, fullBleed = false, 
 
   const openInstall = () => {
     setAccountAnchor(null);
+    setMobileMenuOpen(false);
     setInstallOpen(true);
   };
+
+  const mobileMenuButton = (
+    <IconButton
+      aria-label="Abrir menu"
+      aria-haspopup="dialog"
+      aria-controls={mobileMenuOpen ? 'mobile-navigation' : undefined}
+      aria-expanded={mobileMenuOpen}
+      edge={activeWorkoutHeader ? 'end' : 'start'}
+      onClick={() => setMobileMenuOpen(true)}
+      sx={{ color: 'text.primary' }}
+    >
+      <MenuIcon />
+    </IconButton>
+  );
 
   const accountButton = (
     <IconButton
@@ -251,7 +275,7 @@ export default function Template({ children, pageName, type, fullBleed = false, 
         </Box>
       )}
 
-      <Box sx={{ flex: 1, minWidth: 0, ml: { md: `${drawerWidth}px` }, pb: { xs: 'calc(var(--app-bottom-nav) + var(--app-safe-bottom))', md: 0 }, ...workoutBodyStyle }}>
+      <Box sx={{ flex: 1, minWidth: 0, ml: { md: `${drawerWidth}px` }, pb: { xs: 'var(--app-safe-bottom)', md: 0 }, ...workoutBodyStyle }}>
         <Box
           component="header"
           sx={{
@@ -265,11 +289,12 @@ export default function Template({ children, pageName, type, fullBleed = false, 
               <IconButton aria-label="Voltar" onClick={() => navigate(-1)} edge="start" sx={{ color: 'text.secondary' }}>
                 <ArrowBack fontSize="small" />
               </IconButton>
-            ) : isMobile && <BrandMark compact />}
+            ) : isMobile && mobileMenuButton}
             <Typography component="h1" variant="h5" noWrap sx={{ ml: isMobile ? 1.5 : 0, flex: 1, minWidth: 0 }}>
               {pageName}
             </Typography>
-            {accountButton}
+            {activeWorkoutHeader && mobileMenuButton}
+            {!isMobile && accountButton}
           </Toolbar>
           {workoutProgress != null && (
             <LinearProgress
@@ -301,57 +326,32 @@ export default function Template({ children, pageName, type, fullBleed = false, 
       </Box>
 
       {isMobile && (
-        <Box
-          component="nav"
-          aria-label="Navegação principal"
-          sx={{
-            position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: theme.zIndex.appBar,
-            ...navigationColors, borderTop: '1px solid rgba(255,255,255,.15)',
-            pb: 'var(--app-safe-bottom)', minHeight: 'var(--app-bottom-nav)',
-            display: 'grid', gridTemplateColumns: `repeat(${navItems.length}, minmax(0, 1fr))`,
-          }}
-        >
-          {navItems.map((item) => {
-            const active = pathIsActive(location.pathname, item.path);
-            return (
-              <Button
-                key={item.path}
-                component={Link}
-                to={item.path}
-                aria-current={active ? 'page' : undefined}
-                color="inherit"
-                sx={{
-                  minWidth: 0, minHeight: 76, borderRadius: 0, flexDirection: 'column', gap: 0.25,
-                  fontSize: navItems.length >= 5 ? 13 : 16, fontWeight: 800, lineHeight: 1.1, px: 0.5,
-                  bgcolor: active ? tokens.color.primary : 'transparent',
-                  '@media (hover: hover)': {
-                    '&:hover': { bgcolor: active ? tokens.color.primaryDark : 'rgba(255,255,255,.09)' },
-                  },
-                  ...(navItems.length > 5 && { '@media (max-width: 359px)': { fontSize: 12, px: 0 } }),
-                }}
-              >
-                {item.icon}
-                <span>{item.mobileLabel}</span>
-              </Button>
-            );
-          })}
-        </Box>
+        <MobileNavigation
+          open={mobileMenuOpen}
+          items={navItems.filter((item) => item.path !== studentProfileItem.path)}
+          profileLabel={role === 'STUDENT' ? 'Conta' : 'Perfil'}
+          onClose={() => setMobileMenuOpen(false)}
+          onInstall={showInstall ? openInstall : undefined}
+          onLogout={() => { setMobileMenuOpen(false); void logout(); }}
+        />
       )}
 
-      <Menu id="account-menu" anchorEl={accountAnchor} open={Boolean(accountAnchor)} onClose={() => setAccountAnchor(null)}>
-        <MenuItem component={Link} to="/profile" onClick={() => setAccountAnchor(null)}>
-          <ListItemIcon><PersonOutline /></ListItemIcon>Perfil
-        </MenuItem>
-        {role !== 'ADMIN' && !isStandalone && (canInstall || isIOS) && (
-          <MenuItem onClick={openInstall}>
-            <ListItemIcon><AddToHomeScreenOutlined /></ListItemIcon>Instalar aplicativo
+      {!isMobile && (
+        <Menu id="account-menu" anchorEl={accountAnchor} open={Boolean(accountAnchor)} onClose={() => setAccountAnchor(null)}>
+          <MenuItem component={Link} to="/profile" onClick={() => setAccountAnchor(null)}>
+            <ListItemIcon><PersonOutline /></ListItemIcon>Perfil
           </MenuItem>
-        )}
-        <Divider />
-        <MenuItem onClick={logout}>
-          <ListItemIcon><LogoutOutlined /></ListItemIcon>Sair
-        </MenuItem>
-      </Menu>
+          {showInstall && (
+            <MenuItem onClick={openInstall}>
+              <ListItemIcon><AddToHomeScreenOutlined /></ListItemIcon>Instalar aplicativo
+            </MenuItem>
+          )}
+          <Divider />
+          <MenuItem onClick={logout}>
+            <ListItemIcon><LogoutOutlined /></ListItemIcon>Sair
+          </MenuItem>
+        </Menu>
+      )}
 
       <Dialog open={installOpen} onClose={() => setInstallOpen(false)} fullWidth maxWidth="xs" aria-labelledby="install-title">
         <DialogTitle id="install-title">Instalar MyPersonal.App</DialogTitle>

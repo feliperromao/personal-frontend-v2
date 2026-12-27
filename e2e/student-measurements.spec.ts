@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { mockSession } from './fixtures/session';
 
-test('exibe as medidas liberadas para leitura e oculta o histórico após revogação', async ({ page }) => {
+test('exibe as medidas liberadas para leitura e oculta o histórico após revogação', async ({ page, isMobile }) => {
   let allowed = true;
   await mockSession(page, { name: 'Ana Lima', type: 'STUDENT' });
   await page.route('**/students/me/anamnesis/access', (route) => route.fulfill({ json: { show_anamnesis: true } }));
@@ -15,6 +15,8 @@ test('exibe as medidas liberadas para leitura e oculta o histórico após revoga
   });
 
   await page.goto('/profile');
+  const openMenu = page.getByRole('button', { name: 'Abrir menu', exact: true });
+  if (isMobile) await openMenu.click();
   const menu = page.getByRole('link', { name: 'Medidas', exact: true });
   await expect(menu).toBeVisible();
   await menu.click();
@@ -39,6 +41,7 @@ test('exibe as medidas liberadas para leitura e oculta o histórico após revoga
   await expect(page.getByText('62,25 kg')).toHaveCount(0);
   await expect(chart).toHaveCount(0);
   await expect(weightPlot).toHaveCount(0);
+  if (isMobile) await openMenu.click();
   await expect(menu).toHaveCount(0);
   await page.goto('/my-measurements');
   await expect(page.getByText('Seu personal ainda não liberou o acesso às medidas.')).toBeVisible();

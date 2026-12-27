@@ -1,5 +1,5 @@
-import * as React from 'react';
-import { enqueueSnackbar, SnackbarProvider, } from 'notistack';
+import { GlobalStyles } from '@mui/material';
+import { enqueueSnackbar, SnackbarProvider } from 'notistack';
 
 export enum SNACKBAR_TYPES {
   error = "error",
@@ -19,7 +19,19 @@ export const handleOpenNotification = (message: string, variant: SNACKBAR_TYPES 
 
 export default function MySnackbar() {
   return (
-    <SnackbarProvider autoHideDuration={3000} maxSnack={3}>
-    </SnackbarProvider>
+    <>
+      <GlobalStyles styles={(theme) => ({
+        [theme.breakpoints.down('md')]: {
+          '.app-mobile-snackbar.app-mobile-snackbar': {
+            bottom: 'calc(var(--app-safe-bottom) + 8px)',
+          },
+        },
+      })} />
+      <SnackbarProvider
+        autoHideDuration={3000}
+        maxSnack={3}
+        classes={{ containerAnchorOriginBottomLeft: 'app-mobile-snackbar' }}
+      />
+    </>
   );
 }

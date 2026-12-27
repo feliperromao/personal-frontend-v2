@@ -142,7 +142,7 @@ A paleta combina papel frio, ink de alto contraste e um violeta de ação. Lima,
 
 ## Layout
 
-O ritmo parte de 8 px, com meios-passos de 4 px para ajustes internos. O conteúdo começa em 320 px sem rolagem horizontal. No celular, cabeçalho compacto, conteúdo e barra inferior respeitam safe areas; no desktop, uma lateral persistente de 264 px libera o plano de trabalho para tabelas, formulários e o treino ativo.
+O ritmo parte de 8 px, com meios-passos de 4 px para ajustes internos. O conteúdo começa em 320 px sem rolagem horizontal. No celular, cabeçalho compacto, painel de navegação e ações fixas respeitam as áreas seguras. No desktop, uma lateral persistente de 264 px libera o plano de trabalho para tabelas, formulários e o treino ativo.
 
 Coleções usam DataGrid no desktop e cartões lineares no celular. Formulários ocupam a tela no celular e um diálogo no desktop. O treino ativo mantém uma sequência vertical única para que instrução, métrica, séries, descanso, próximo exercício e CTA sejam lidos na ordem de execução.
 
@@ -183,7 +183,7 @@ Controles pequenos usam cantos de 8 px, superfícies comuns 12 px e cartões/di�
 
 ### Navigation
 
-No celular, itens por papel ocupam toda a largura da barra inferior e mantêm alvo mínimo de 44 px. No desktop, a lateral ink usa violeta apenas no item atual. Conta, instalação e saída pertencem ao menu da conta, nunca às abas principais.
+No celular, o botão de três traços no cabeçalho abre um painel lateral, seguindo o padrão Android. O painel destaca a seção atual e reúne a navegação por perfil, a conta, a instalação quando disponível e a saída. Os controles têm alvo mínimo de 44 px. No desktop, a lateral ink destaca o item atual em violeta e as ações da conta ficam no menu da conta.
 
 ### Training Cadence Rail
 

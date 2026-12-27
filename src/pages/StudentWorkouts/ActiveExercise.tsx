@@ -376,7 +376,7 @@ export default function ActiveExercise({ mode = 'STUDENT' }: ActiveExerciseProps
             <Box sx={{
               position: { xs: 'fixed', md: 'static' },
               insetInline: { xs: 0, md: 'auto' },
-              bottom: { xs: 'calc(var(--app-bottom-nav) + var(--app-safe-bottom))', md: 'auto' },
+              bottom: { xs: 'var(--app-safe-bottom)', md: 'auto' },
               zIndex: { xs: (theme) => theme.zIndex.appBar + 1, md: 'auto' },
               px: { xs: 'max(16px, env(safe-area-inset-left), env(safe-area-inset-right))', md: 0 },
               py: { xs: 1, md: 0 },

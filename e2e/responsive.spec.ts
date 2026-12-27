@@ -12,6 +12,7 @@ const viewports = [
 
 test('shell do personal permanece responsivo nos breakpoints de aceitação', async ({ page }) => {
   await mockSession(page, { name: 'Marina Personal', email: 'marina@example.com', type: 'PERSONAL' });
+  await page.route('**/students?*', (route) => route.fulfill({ json: { data: [], total_documents: 0 } }));
 
   for (const viewport of viewports) {
     await page.setViewportSize(viewport);
@@ -19,6 +20,33 @@ test('shell do personal permanece responsivo nos breakpoints de aceitação', as
     await expect(page.getByRole('heading', { name: /Bom treino começa/ })).toBeVisible();
     const overflows = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
     expect(overflows, `${viewport.width}×${viewport.height} não deve ter overflow horizontal`).toBe(false);
+
+    const menuButton = page.getByRole('button', { name: 'Abrir menu', exact: true });
+    const desktopSidebar = page.getByRole('complementary', { name: 'Navegação principal' });
+    if (viewport.width < 900) {
+      await expect(desktopSidebar).toHaveCount(0);
+      await expect(page.getByRole('navigation', { name: 'Navegação principal' })).toHaveCount(0);
+      await menuButton.click();
+      const drawer = page.getByRole('dialog', { name: 'Menu de navegação' });
+      await expect(drawer.getByRole('link', { name: 'Início', exact: true })).toHaveAttribute('aria-current', 'page');
+      await expect(drawer.getByRole('link', { name: 'Perfil' })).toBeVisible();
+      await expect(drawer.getByRole('button', { name: 'Sair' })).toBeVisible();
+      if (viewport.width === 390) {
+        await drawer.getByRole('link', { name: 'Alunos' }).click();
+        await expect(page).toHaveURL('/students');
+        await expect(page.getByRole('heading', { name: 'Alunos', exact: true, level: 1 })).toBeVisible();
+        await expect(drawer).toBeHidden();
+        await menuButton.click();
+        await expect(drawer.getByRole('link', { name: 'Alunos' })).toHaveAttribute('aria-current', 'page');
+      }
+      await page.keyboard.press('Escape');
+      await expect(drawer).toBeHidden();
+      await expect(menuButton).toBeFocused();
+    } else {
+      await expect(desktopSidebar.getByRole('link', { name: 'Início', exact: true })).toHaveAttribute('aria-current', 'page');
+      await expect(desktopSidebar.getByRole('button', { name: 'Conta' })).toBeVisible();
+      await expect(menuButton).toHaveCount(0);
+    }
   }
 });
 
@@ -47,10 +75,12 @@ test('mantém as ações acessíveis no treino ativo e atualiza o progresso', as
   await expect(primaryAction).toBeVisible();
   await expect(workoutProgress).toHaveAttribute('aria-valuenow', '0');
   const actionBox = await primaryAction.boundingBox();
-  const navigationBox = await page.getByRole('navigation', { name: 'Navegação principal' }).boundingBox();
   expect(actionBox).not.toBeNull();
-  expect(navigationBox).not.toBeNull();
-  expect(actionBox!.y + actionBox!.height).toBeLessThanOrEqual(navigationBox!.y);
+  const distanceFromBottom = 720 - (actionBox!.y + actionBox!.height);
+  expect(distanceFromBottom).toBeGreaterThanOrEqual(34);
+  expect(distanceFromBottom).toBeLessThan(64);
+  await expect(page.getByRole('button', { name: 'Voltar' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Abrir menu', exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   await expect(page.getByRole('button', { name: 'Pular por agora' })).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
