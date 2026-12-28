@@ -2,13 +2,14 @@ import { clearBrowserSession, sessionIdentity } from '../../auth/sessionUser';
 import { useRef, useState } from 'react';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { LockResetOutlined } from '@mui/icons-material';
-import { Alert, Box, Button, CircularProgress, Paper, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, CircularProgress, Paper, Stack, Typography } from '@mui/material';
 import { isAxiosError } from 'axios';
 import { Controller, useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
 import * as yup from 'yup';
 import RecaptchaNotice from '../../auth/RecaptchaNotice';
 import { recaptchaErrorMessage, useRecaptcha } from '../../auth/recaptcha';
+import PasswordField from '../../components/forms/PasswordField';
 import { usePwa } from '../../platform/PwaContext';
 import { tokens } from '../../theme';
 import api from '../@shared/api';
@@ -79,22 +80,22 @@ export default function ChangePasswordForm() {
           <Controller
             name="current_password"
             control={control}
-            render={({ field }) => (
-              <TextField {...field} autoComplete="current-password" label="Senha atual" type="password" error={Boolean(errors.current_password)} helperText={errors.current_password?.message} />
+            render={({ field: { ref, ...field } }) => (
+              <PasswordField {...field} inputRef={ref} autoComplete="current-password" label="Senha atual" error={Boolean(errors.current_password)} helperText={errors.current_password?.message} />
             )}
           />
           <Controller
             name="password"
             control={control}
-            render={({ field }) => (
-              <TextField {...field} autoComplete="new-password" label="Nova senha" type="password" error={Boolean(errors.password)} helperText={errors.password?.message} />
+            render={({ field: { ref, ...field } }) => (
+              <PasswordField {...field} inputRef={ref} autoComplete="new-password" label="Nova senha" error={Boolean(errors.password)} helperText={errors.password?.message} />
             )}
           />
           <Controller
             name="confirm_password"
             control={control}
-            render={({ field }) => (
-              <TextField {...field} autoComplete="new-password" label="Confirmar nova senha" type="password" error={Boolean(errors.confirm_password)} helperText={errors.confirm_password?.message} />
+            render={({ field: { ref, ...field } }) => (
+              <PasswordField {...field} inputRef={ref} autoComplete="new-password" label="Confirmar nova senha" error={Boolean(errors.confirm_password)} helperText={errors.confirm_password?.message} />
             )}
           />
         </Box>

@@ -40,8 +40,19 @@ test('aluno com senha inicial é redirecionado e precisa entrar novamente após 
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
   await page.screenshot({ path: testInfo.outputPath('change-password.png'), fullPage: true });
 
-  await page.getByLabel('Senha atual').fill('senha-atual');
-  await page.getByLabel('Nova senha', { exact: true }).fill('nova-senha-segura');
+  const currentPassword = page.getByLabel('Senha atual');
+  const newPassword = page.getByLabel('Nova senha', { exact: true });
+  await currentPassword.fill('senha-atual');
+  await currentPassword.press('Tab');
+  const showPassword = page.getByRole('button', { name: 'Exibir senha' }).first();
+  await expect(showPassword).toBeFocused();
+  await showPassword.press('Space');
+  await expect(currentPassword).toHaveAttribute('type', 'text');
+  await expect(newPassword).toHaveAttribute('type', 'password');
+  await page.getByRole('button', { name: 'Ocultar senha' }).click();
+  await expect(currentPassword).toHaveAttribute('type', 'password');
+  await expect(currentPassword).toHaveValue('senha-atual');
+  await newPassword.fill('nova-senha-segura');
   await page.getByLabel('Confirmar nova senha').fill('nova-senha-segura');
   await page.getByRole('button', { name: 'Salvar nova senha' }).click();
   await expect(page.getByText('Senha redefinida. Entre novamente para continuar.')).toBeVisible();

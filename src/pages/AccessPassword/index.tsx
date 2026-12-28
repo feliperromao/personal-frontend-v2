@@ -1,9 +1,10 @@
 import { clearBrowserSession } from '../../auth/sessionUser';
 import { useLayoutEffect, useState, type FormEvent } from 'react';
-import { Alert, Box, Button, Paper, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Paper, Stack, Typography } from '@mui/material';
 import { isAxiosError } from 'axios';
 import { Link } from 'react-router-dom';
 import BrandMark from '../../components/BrandMark';
+import PasswordField from '../../components/forms/PasswordField';
 import RecaptchaNotice from '../../auth/RecaptchaNotice';
 import { recaptchaErrorMessage, useRecaptcha } from '../../auth/recaptcha';
 import { usePwa } from '../../platform/PwaContext';
@@ -63,8 +64,8 @@ export default function AccessPassword({ legacy = false }: { legacy?: boolean })
               {token && <>
                 {!online && <Alert severity="warning">Conecte-se à internet para salvar sua senha.</Alert>}
                 {error && <Alert severity="error">{error}</Alert>}
-                <TextField name="password" label="Nova senha" type="password" required autoComplete="new-password" helperText="Use pelo menos 8 caracteres." slotProps={{ htmlInput: { minLength: 8, maxLength: 72 } }} />
-                <TextField name="confirm_password" label="Confirmar nova senha" type="password" required autoComplete="new-password" slotProps={{ htmlInput: { minLength: 8, maxLength: 72 } }} />
+                <PasswordField name="password" label="Nova senha" required autoComplete="new-password" helperText="Use pelo menos 8 caracteres." slotProps={{ htmlInput: { minLength: 8, maxLength: 72 } }} />
+                <PasswordField name="confirm_password" label="Confirmar nova senha" required autoComplete="new-password" slotProps={{ htmlInput: { minLength: 8, maxLength: 72 } }} />
                 <Button type="submit" variant="contained" disabled={!online || saving}>{saving ? 'Salvando…' : 'Salvar senha'}</Button>
                 <RecaptchaNotice />
               </>}

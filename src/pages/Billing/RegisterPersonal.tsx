@@ -7,6 +7,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import * as yup from 'yup';
 import RecaptchaNotice from '../../auth/RecaptchaNotice';
 import { recaptchaErrorMessage, useRecaptcha } from '../../auth/recaptcha';
+import PasswordField from '../../components/forms/PasswordField';
 import type { SubscriptionPlan, User } from '../../domain/types';
 import { usePwa } from '../../platform/PwaContext';
 import api from '../@shared/api';
@@ -15,7 +16,7 @@ import PlanOptions from './PlanOptions';
 import { billingError, openCheckout } from './billingApi';
 
 const fields = [
-  { name: 'name', label: 'Nome completo', autoComplete: 'name' },
+  { name: 'name', label: 'Nome completo', type: 'text', autoComplete: 'name' },
   { name: 'email', label: 'E-mail', type: 'email', autoComplete: 'email' },
   { name: 'phone', label: 'Celular com DDD', type: 'tel', autoComplete: 'tel' },
   { name: 'password', label: 'Senha', type: 'password', autoComplete: 'new-password' },
@@ -105,16 +106,17 @@ export default function RegisterPersonal() {
       <Box component="form" noValidate onSubmit={submit} sx={billingColumns}>
         <Stack component="section" spacing={2} aria-labelledby="registration-details">
           <Typography id="registration-details" component="h2" variant="h4">Seus dados</Typography>
-          {fields.map(({ name, ...props }) => (
-            <Controller key={name} name={name} control={control} render={({ field: { ref, ...field } }) => (
-              <TextField {...field} {...props} inputRef={ref} required disabled={isSubmitting} error={Boolean(errors[name])}
+          {fields.map(({ name, type, ...props }) => {
+            const Input = type === 'password' ? PasswordField : TextField;
+            return <Controller key={name} name={name} control={control} render={({ field: { ref, ...field } }) => (
+              <Input {...field} {...props} type={type} inputRef={ref} required disabled={isSubmitting} error={Boolean(errors[name])}
                 helperText={errors[name]?.message || (name === 'password' ? 'No mínimo 8 caracteres.' : undefined)}
                 sx={{
                   '& .MuiOutlinedInput-root': { bgcolor: 'background.paper' },
                   '& .MuiOutlinedInput-root:not(.Mui-focused, .Mui-error, .Mui-disabled) fieldset': { borderColor: 'text.secondary' },
                 }} />
-            )} />
-          ))}
+            )} />;
+          })}
         </Stack>
         <Stack component="section" spacing={2} aria-labelledby="registration-plans">
           <Typography id="registration-plans" component="h2" variant="h4">Escolha seu plano</Typography>

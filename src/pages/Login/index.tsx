@@ -7,6 +7,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import * as yup from 'yup';
 import BrandMark from '../../components/BrandMark';
+import PasswordField from '../../components/forms/PasswordField';
 import { usePwa } from '../../platform/PwaContext';
 import { tokens } from '../../theme';
 import api from '../@shared/api';
@@ -105,8 +106,8 @@ export default function Login() {
               <Controller
                 name="password"
                 control={control}
-                render={({ field }) => (
-                  <TextField {...field} autoComplete="current-password" label="Senha" type="password" error={Boolean(errors.password)} helperText={errors.password?.message} />
+                render={({ field: { ref, ...field } }) => (
+                  <PasswordField {...field} inputRef={ref} autoComplete="current-password" label="Senha" error={Boolean(errors.password)} helperText={errors.password?.message} />
                 )}
               />
               <Button type="submit" variant="contained" size="large" disabled={isSubmitting || !online} sx={{ mt: 1 }}>
